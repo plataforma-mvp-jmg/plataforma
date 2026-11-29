@@ -14,6 +14,8 @@ export interface RolesUsuario {
   /** id de módulo → roles declarados en su manifiesto. */
   modulos: Record<string, string[]>;
   empresas: string[];
+  /** Usuario de GitHub asociado (I5-3a): con esa cuenta abre PRs desde la plataforma. */
+  github?: string;
 }
 
 export const SIN_ROLES: RolesUsuario = Object.freeze({ plataforma: [], modulos: {}, empresas: [] });
@@ -43,6 +45,10 @@ export const esquemaArchivoRoles = z
             plataforma: z.array(z.enum(ROLES_PLATAFORMA)).default([]),
             empresas: z.array(identificador).default([]),
             modulos: z.record(idModulo, z.array(identificador)).default({}),
+            github: z
+              .string()
+              .regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, 'usuario de GitHub inválido')
+              .optional(),
           })
           .strict(),
       )
@@ -51,9 +57,14 @@ export const esquemaArchivoRoles = z
   .strict()
   .superRefine((a, ctx) => {
     const vistos = new Set<string>();
+    const githubs = new Set<string>();
     a.usuarios.forEach((u, i) => {
       if (vistos.has(u.email)) ctx.addIssue({ code: 'custom', path: ['usuarios', i, 'email'], message: 'email repetido' });
       vistos.add(u.email);
+      // Una cuenta de GitHub por persona: si dos emails compartieran cuenta, la autoría sería ambigua.
+      const gh = u.github?.toLowerCase();
+      if (gh && githubs.has(gh)) ctx.addIssue({ code: 'custom', path: ['usuarios', i, 'github'], message: 'usuario de GitHub repetido' });
+      if (gh) githubs.add(gh);
     });
   });
 
@@ -73,7 +84,10 @@ export function parsearRoles(texto: string): Map<string, RolesUsuario> {
     throw new Error(`YAML de roles inválido: ${detalle}`);
   }
   return new Map(
-    r.data.usuarios.map((u) => [u.email, { plataforma: dedup(u.plataforma), modulos: u.modulos, empresas: dedup(u.empresas) }]),
+    r.data.usuarios.map((u) => [
+      u.email,
+      { plataforma: dedup(u.plataforma), modulos: u.modulos, empresas: dedup(u.empresas), ...(u.github ? { github: u.github } : {}) },
+    ]),
   );
 }
 

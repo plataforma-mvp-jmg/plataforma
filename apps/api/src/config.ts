@@ -41,6 +41,12 @@ const esquema = z
     GATEWAY_MAPA_PATH: opcional(z.string().min(1)),
     GATEWAY_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
 
+    // Studio (I5-3a, ADR 0021): GitHub App del workspace, flujo de usuario para abrir PRs a nombre de
+    // la persona. Sin estas dos variables, /workspaces/pr responde 503.
+    GITHUB_ORG: z.string().regex(/^[A-Za-z0-9-]{1,39}$/).default('plataforma-mvp-jmg'),
+    WORKSPACE_APP_CLIENT_ID: opcional(z.string().min(1)),
+    WORKSPACE_APP_CLIENT_SECRET: opcional(z.string().min(1)),
+
     // Shell y registry (I1-5). Rutas relativas a apps/api (donde corre `pnpm dev`).
     REGISTRY_DIR: z.string().min(1).default('../../registry'),
     SHELL_DIR: z.string().min(1).default('../shell/dist'),
