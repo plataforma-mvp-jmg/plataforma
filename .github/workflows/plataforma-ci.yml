@@ -59,6 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build --progress=plain -t plataforma-workspace:ci infra/workspace
+      # Proxies de la red de workspaces (ADR 0022): el build valida squid.conf (squid -k parse) y nginx (nginx -t).
+      - run: docker build --progress=plain -t plat-ws-salida:ci infra/workspace/red/salida
+      - run: docker build --progress=plain -t plat-ws-entrada:ci infra/workspace/red/entrada
       - name: Settings administrados de solo lectura para el usuario del workspace
         run: |
           docker run --rm --entrypoint sh plataforma-workspace:ci -c '
