@@ -44,5 +44,18 @@ RUN chown -R root:root /etc/claude-code /opt/plataforma \
 # Sin actualizaciones automáticas: la versión la fija esta imagen [a validar con la versión instalada].
 ENV DISABLE_AUTOUPDATER=1
 
+# Credencial de git (ADR 0023): helper fijo de root, solo para https://github.com. El token lo escribe
+# el gestor en /run/plataforma (tmpfs montado al crear el contenedor).
+COPY --chmod=0555 git-credencial.sh /opt/plataforma/git-credencial.sh
+RUN git config --system credential.https://github.com.helper /opt/plataforma/git-credencial.sh \
+ && git config --system credential.https://github.com.useHttpPath false \
+ && mkdir -p /run/plataforma && chown coder:coder /run/plataforma && chmod 0700 /run/plataforma
+# Configuración y login de Claude Code en un solo directorio (volumen por persona): no se pierde el login.
+ENV CLAUDE_CONFIG_DIR=/home/coder/.claude
+# Puntos de montaje de los volúmenes del gestor: existen en la imagen con dueño coder, así Docker
+# inicializa cada volumen nuevo con ese dueño (si no, quedan de root y coder no puede escribir).
+RUN mkdir -p /home/coder/proyecto /home/coder/.claude \
+ && chown coder:coder /home/coder/proyecto /home/coder/.claude
+
 USER coder
 WORKDIR /home/coder

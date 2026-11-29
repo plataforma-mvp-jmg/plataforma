@@ -19,6 +19,7 @@
       "Read(**/secrets/**)",
       "Read(~/.ssh/**)",
       "Read(~/.config/gh/**)",
+      "Read(//run/plataforma/**)",
       "Edit(./.github/**)",
       "Edit(./modulo.yaml)",
       "Edit(./CODEOWNERS)",
