@@ -30,6 +30,19 @@ Opción A.
 4. El PR queda con la persona como autora (GitHub muestra además que se hizo "vía" la App).
    GOB-06, CODEOWNERS y la aprobación independiente siguen sin cambios.
 
+5. **Declaración de IA (GOB-06)**: la plataforma escribe la sección "Asistencia de IA" con
+   `Herramienta: claude-code` (el Studio siempre usa Claude Code) y el alcance que indique la persona
+   (`todo` por defecto, o `parcial`). Va al principio del cuerpo: policy-check lee la primera
+   sección, así que un texto de la persona no la puede reemplazar.
+
+## Verificación real (2026-11-29)
+
+`modulo-tareas-piloto` #21, desde la rama `ws/prueba-pr` (commit del bot de la App):
+
+- Autor del PR: `jmgarciarivoiro-tita` (la persona). Revisión pedida a `sistemas` como code owner.
+- Merge bloqueado hasta la aprobación independiente, CodeQL y checks.
+- Hallazgo: el cuerpo no traía la sección "Asistencia de IA" y GOB-06 falló. Corregido con el punto 5.
+
 ## Por qué no B
 
 El solicitante quedaría en un texto editable del PR: evidencia más débil para SOX y un cambio de

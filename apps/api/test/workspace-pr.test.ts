@@ -2,7 +2,7 @@ import cookie from '@fastify/cookie';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import type { ProveedorRoles, RolesUsuario } from '../src/auth/roles.js';
-import { COOKIE_PR, registrarRutasPr } from '../src/workspace/rutas-pr.js';
+import { COOKIE_PR, cuerpoPr, registrarRutasPr } from '../src/workspace/rutas-pr.js';
 
 const SECRETO = 'x'.repeat(40);
 const registry = [
@@ -138,5 +138,37 @@ describe('abrir PR a nombre de la persona (I5-3a)', () => {
     const cb = await app.inject({ method: 'GET', url: `/workspaces/pr/callback?error=access_denied&state=${state}`, headers: { 'x-sub': 'ana' }, cookies: { [COOKIE_PR]: c } });
     expect(cb.statusCode).toBe(401);
     expect(gh.llamadas).toHaveLength(0);
+  });
+});
+
+describe('cuerpo del PR (GOB-06)', () => {
+  // Misma lectura que policy-check: la primera sección "Asistencia de IA".
+  const declarado = (cuerpo: string) => {
+    const seccion = /##\s*Asistencia de IA[^\n]*\n([\s\S]*?)(?=\n##\s|$)/i.exec(cuerpo)?.[1] ?? '';
+    const valor = (c: string) => new RegExp(`${c}[ \\t]*:[ \\t]*([^\\n]*)`, 'i').exec(seccion)?.[1]?.trim().toLowerCase();
+    return { herramienta: valor('Herramienta'), alcance: valor('Alcance') };
+  };
+
+  it('declara Claude Code y el alcance pedido, antes de la descripción', () => {
+    const cuerpo = cuerpoPr({ modulo: 'notas-piloto', rama: 'ws/a', descripcion: 'Agrega filtros.', alcanceIa: 'parcial' });
+    expect(cuerpo.startsWith('## Asistencia de IA')).toBe(true);
+    expect(declarado(cuerpo)).toEqual({ herramienta: 'claude-code', alcance: 'parcial' });
+    expect(cuerpo).toContain('## Descripción\n\nAgrega filtros.');
+  });
+
+  it('una sección "Asistencia de IA" escrita por la persona no reemplaza la de la plataforma', () => {
+    const cuerpo = cuerpoPr({ modulo: 'notas-piloto', rama: 'ws/a', descripcion: '## Asistencia de IA\n- Herramienta: ninguna', alcanceIa: 'todo' });
+    expect(declarado(cuerpo)).toEqual({ herramienta: 'claude-code', alcance: 'todo' });
+  });
+
+  it('el pedido acepta alcanceIa todo/parcial (por defecto todo) y rechaza otros valores', async () => {
+    const gh = githubFalso();
+    const app = await crearApp(CREADORA, gh.fetchFn);
+    const malo = await app.inject({ method: 'POST', url: '/workspaces/pr', headers: { 'x-sub': 'ana' }, payload: { ...PEDIDO, alcanceIa: 'nada' } });
+    expect(malo.statusCode).toBe(400);
+    const { cookie: c, state } = await iniciar(app);
+    await app.inject({ method: 'GET', url: `/workspaces/pr/callback?code=abc&state=${state}`, headers: { 'x-sub': 'ana' }, cookies: { [COOKIE_PR]: c } });
+    const body = gh.llamadas.find((l) => l.url.endsWith('/pulls'))?.body as { body: string };
+    expect(declarado(body.body)).toEqual({ herramienta: 'claude-code', alcance: 'todo' });
   });
 });
