@@ -16,6 +16,7 @@ import { enviarProblema } from './http/problema.js';
 import type { ModuloRegistry } from './registry/registry.js';
 import { registrarShell } from './shell/rutas.js';
 import { registrarRutasSistema, type ChequeoListo } from './sistema/rutas.js';
+import { registrarPrDeshabilitado, registrarRutasPr } from './workspace/rutas-pr.js';
 
 const HEADER_CORRELACION = 'x-correlation-id';
 const FORMATO_CORRELACION = /^[A-Za-z0-9._-]{8,128}$/;
@@ -95,8 +96,26 @@ export function construirApp({ config, chequeos = [], auth, emisor, roles: roles
         dominioRequerido: config.OIDC_DOMINIO_REQUERIDO,
       }),
     );
+    // I5-3a: abrir PRs a nombre de la persona. Necesita la sesión (cookie firmada) y los roles.
+    const { WORKSPACE_APP_CLIENT_ID: clientId, WORKSPACE_APP_CLIENT_SECRET: clientSecret } = config;
+    if (clientId && clientSecret && roles && shell) {
+      app.after(() =>
+        registrarRutasPr(app, {
+          registry: shell.registry,
+          roles,
+          clientId,
+          clientSecret,
+          org: config.GITHUB_ORG,
+          urlPublica: config.PLATFORM_URL_PUBLICA,
+          cookiesSeguras: cookiesSeguras(config),
+        }),
+      );
+    } else {
+      registrarPrDeshabilitado(app);
+    }
   } else {
     registrarAuthDeshabilitada(app);
+    registrarPrDeshabilitado(app);
   }
 
   if (emisor) app.after(() => registrarRutasJwt(app, { emisor, diagnostico: config.ENTORNO === 'local', ...(roles ? { roles } : {}) }));

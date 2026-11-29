@@ -5,6 +5,7 @@ version: 1
 usuarios:
   - email: admin@ejemplo.test            # el email verificado con el que entrás con Google
     plataforma: [admin_plataforma, creador]
+    github: usuario-de-github             # opcional (I5-3a): con esta cuenta abre PRs desde el Studio
     empresas: [corretaje, acopio, insumos]
     modulos:
       modulo-ejemplo: [operador]

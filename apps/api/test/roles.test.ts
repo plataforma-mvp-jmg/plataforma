@@ -103,3 +103,26 @@ describe('ProveedorRolesYaml', () => {
     expect(l.error).toHaveBeenCalled();
   });
 });
+
+describe('cuenta de GitHub asociada (I5-3a)', () => {
+  const conGithub = (a: string, b: string) => `
+version: 1
+usuarios:
+  - email: ana@ejemplo.test
+    plataforma: [creador]
+    github: ${a}
+  - email: beto@ejemplo.test
+    github: ${b}
+`;
+
+  it('se carga cuando es válida y no aparece si no se declara', () => {
+    const roles = parsearRoles(conGithub('Ana-Dev', 'beto'));
+    expect(roles.get('ana@ejemplo.test')?.github).toBe('Ana-Dev');
+    expect(parsearRoles(valido).get('ana@ejemplo.test')).not.toHaveProperty('github');
+  });
+
+  it('rechaza usuarios de GitHub inválidos o repetidos (sin distinguir mayúsculas)', () => {
+    expect(() => parsearRoles(conGithub('-mal', 'beto'))).toThrow('usuario de GitHub inválido');
+    expect(() => parsearRoles(conGithub('Ana-Dev', 'ana-dev'))).toThrow('usuario de GitHub repetido');
+  });
+});
