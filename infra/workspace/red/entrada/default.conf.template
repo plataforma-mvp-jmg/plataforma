@@ -1,0 +1,33 @@
+# Entrada a los workspaces (ADR 0022). Solo la usa la API: exige la cabecera X-Plataforma-Entrada con un
+# secreto compartido, publica únicamente en 127.0.0.1 y reenvía /w/<contenedor>/... al code-server de
+# ese contenedor (incluidos WebSockets). El control de quién entra a qué workspace lo hace la API.
+
+map $http_upgrade $plat_connection {
+  default upgrade;
+  ''      close;
+}
+
+server {
+  listen 8080;
+  server_tokens off;
+  # DNS interno de Docker: resuelve el nombre del contenedor en la red de workspaces.
+  resolver 127.0.0.11 valid=10s ipv6=off;
+  client_max_body_size 50m;
+
+  location = /salud { return 204; }
+
+  # Entre comillas: nginx no acepta llaves ({1,60}) en una regex sin comillas.
+  location ~ "^/w/(?<ws>ws-[a-z0-9-]{1,60})/(?<resto>.*)$" {
+    if ($http_x_plataforma_entrada != "${ENTRADA_SECRETO}") { return 403; }
+    proxy_pass http://$ws:8080/$resto$is_args$args;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $plat_connection;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Plataforma-Entrada "";
+    proxy_read_timeout 1h;
+    proxy_send_timeout 1h;
+  }
+
+  location / { return 404; }
+}

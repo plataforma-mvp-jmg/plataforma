@@ -11,8 +11,8 @@ updates:
       acciones:
         patterns: ['*']
   - package-ecosystem: docker
-    # Imagen del workspace del Studio (ADR 0019): digests de code-server y Node.
-    directory: /infra/workspace
+    # Imagen del workspace del Studio (ADR 0019: code-server y Node) y proxies de su red (ADR 0022: squid y nginx).
+    directories: [/infra/workspace, /infra/workspace/red/salida, /infra/workspace/red/entrada]
     schedule: { interval: weekly }
     labels: [dependencias]
     groups:
