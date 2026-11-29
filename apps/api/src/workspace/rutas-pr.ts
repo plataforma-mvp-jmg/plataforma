@@ -41,6 +41,8 @@ const pedido = z
     rama,
     titulo: z.string().trim().min(5).max(120),
     descripcion: z.string().max(1500).default(''),
+    /** GOB-06: cuánto del cambio hizo la IA. La herramienta la fija la plataforma (el Studio usa Claude Code). */
+    alcanceIa: z.enum(['todo', 'parcial']).default('todo'),
   })
   .strict();
 
@@ -160,10 +162,16 @@ export function registrarRutasPr(app: FastifyInstance, o: OpcionesPr): void {
   }
 }
 
-/** Sin datos personales: los repos del MVP son públicos (P7). La autoría la da GitHub. */
-function cuerpoPr(tx: Transaccion): string {
-  const pie = `---\nAbierto desde el Studio de la plataforma · módulo \`${tx.modulo}\` · rama \`${tx.rama}\`.`;
-  return tx.descripcion.trim() ? `${tx.descripcion.trim()}\n\n${pie}` : pie;
+/**
+ * Sin datos personales: los repos del MVP son públicos (P7). La autoría la da GitHub.
+ * La declaración de IA (GOB-06) va PRIMERO: policy-check lee la primera sección "Asistencia de IA",
+ * así que un texto de la persona no puede reemplazar la que pone la plataforma.
+ */
+export function cuerpoPr(tx: Pick<Transaccion, 'modulo' | 'rama' | 'descripcion' | 'alcanceIa'>): string {
+  const ia = `## Asistencia de IA\n\n- Herramienta: claude-code\n- Alcance: ${tx.alcanceIa}`;
+  const descripcion = tx.descripcion.trim() ? `\n\n## Descripción\n\n${tx.descripcion.trim()}` : '';
+  const pie = `\n\n---\nAbierto desde el Studio de la plataforma · módulo \`${tx.modulo}\` · rama \`${tx.rama}\`.`;
+  return `${ia}${descripcion}${pie}`;
 }
 
 function leerCookieFirmada(req: FastifyRequest, nombre: string): string | null {
