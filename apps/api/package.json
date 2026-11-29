@@ -18,7 +18,7 @@
   "dependencies": {
     "@fastify/cookie": "11.1.5",
     "@fastify/reply-from": "12.9.2",
-    "@fastify/static": "10.1.12",
+    "@fastify/static": "11.0.0",
     "@plataforma/auth": "workspace:*",
     "@plataforma/contracts": "workspace:*",
     "fastify": "5.12.8",
