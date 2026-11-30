@@ -50,3 +50,17 @@ imagen con versiones fijas y controles que el usuario no pueda cambiar desde ade
 - **[A validar]:** que `DISABLE_AUTOUPDATER=1` evite el intento de actualización.
 - La salida de red restringida (SEG-16, doc 05) no está en la imagen: va en la red del contenedor (I5-3).
 - Actualizar Claude Code o code-server es un PR que cambia el `ARG` o el digest y pasa por la CI.
+
+## Actualización 2026-11-30 (hallazgos de la prueba real del Studio)
+
+- **Instrucciones de la plataforma para el agente** en `/etc/claude-code/CLAUDE.md` (memoria de la
+  organización de Claude Code; root, solo lectura, prioridad sobre las del repo). Entre otras: el PR se
+  abre con el botón **Abrir PR** del Studio, nunca desde la web de GitHub (ahí queda sin la declaración
+  de IA y GOB-06 lo bloquea; hallazgo de `modulo-tareas-piloto` #22).
+- **Editor sin el chat/Copilot de VS Code** (`chat.disableAIFeatures`), sin telemetría ni
+  actualizaciones, como valores por defecto de la máquina. Es UX, no un control: la salida a
+  `api.github.com` igual está bloqueada por el proxy (ADR 0022).
+- **`completar-login`**: Claude Code espera el regreso del login en un puerto del contenedor, que el
+  navegador no alcanza. El comando recibe la dirección `http://localhost:<puerto>/callback?...` y la
+  entrega adentro; rechaza cualquier otra. Atajo hasta resolverlo sin pasos manuales.
+- La CI verifica que las instrucciones sean de solo lectura y que el chat de VS Code esté apagado.
