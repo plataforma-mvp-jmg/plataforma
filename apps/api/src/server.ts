@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { PERMISOS_TOKEN_WORKSPACE } from '@plataforma/contracts';
+import { crearEmisorTokensRepo } from '@plataforma/github';
+import { dockerCli, GestorWorkspaces } from '@plataforma/workspaces';
 import type { FastifyBaseLogger } from 'fastify';
 // Punto de entrada: carga configuración, arranca y apaga ordenadamente (E9).
 import { construirApp } from './app.js';
@@ -35,7 +39,42 @@ const fijos = parsearModulos(config.GATEWAY_MODULOS);
 const modulos = config.GATEWAY_MAPA_PATH ? new ModulosDesplegados(fijos, resolve(config.GATEWAY_MAPA_PATH)) : fijos;
 const registry = cargarRegistry(resolve(config.REGISTRY_DIR));
 const shell = { registry, dir: resolve(config.SHELL_DIR) };
-const app = construirApp({ config, emisor, roles, modulos, shell, ...(auth ? { auth } : {}) });
+
+// I5-3b (ADR 0023/0024): gestor de workspaces, si están la clave de la App y el secreto de la entrada.
+const gestor =
+  config.WORKSPACE_APP_KEY_PATH && config.WORKSPACE_APP_CLIENT_ID && config.WORKSPACE_ENTRADA_SECRETO
+    ? new GestorWorkspaces({
+        docker: dockerCli(),
+        registry: () => cargarRegistry(resolve(config.REGISTRY_DIR)),
+        emitirToken: crearEmisorTokensRepo({
+          clientId: config.WORKSPACE_APP_CLIENT_ID,
+          clavePrivada: readFileSync(config.WORKSPACE_APP_KEY_PATH, 'utf8'),
+          org: config.GITHUB_ORG,
+          permisos: { ...PERMISOS_TOKEN_WORKSPACE },
+        }),
+        org: config.GITHUB_ORG,
+        imagen: config.WORKSPACE_IMAGEN,
+      })
+    : undefined;
+const studio =
+  gestor && config.WORKSPACE_ENTRADA_SECRETO
+    ? { gestor, entradaUrl: config.WORKSPACE_ENTRADA_URL, entradaSecreto: config.WORKSPACE_ENTRADA_SECRETO }
+    : undefined;
+
+const app = construirApp({ config, emisor, roles, modulos, shell, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}) });
+
+// Los tokens de los workspaces duran 1 hora: se renuevan cada 45 minutos (ADR 0023).
+if (gestor) {
+  setInterval(() => {
+    gestor
+      .renovarTokens()
+      .then((r) => app.log.info({ renovados: r.renovados.length, fallidos: r.fallidos }, 'tokens de workspaces renovados'))
+      .catch((err: unknown) => app.log.error({ err: err instanceof Error ? err.message : 'error' }, 'no se pudieron renovar los tokens'));
+  }, 45 * 60_000).unref();
+  app.log.info({ imagen: config.WORKSPACE_IMAGEN }, 'Studio: gestor de workspaces activo');
+} else {
+  app.log.warn('Studio deshabilitado: faltan WORKSPACE_APP_KEY_PATH, WORKSPACE_APP_CLIENT_ID o WORKSPACE_ENTRADA_SECRETO');
+}
 app.log.info({ modulos: registry.map((m) => m.id) }, 'registry cargado');
 if (modulos instanceof ModulosDesplegados) {
   modulos.log = app.log;

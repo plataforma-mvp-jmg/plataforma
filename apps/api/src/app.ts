@@ -17,6 +17,7 @@ import type { ModuloRegistry } from './registry/registry.js';
 import { registrarShell } from './shell/rutas.js';
 import { registrarRutasSistema, type ChequeoListo } from './sistema/rutas.js';
 import { registrarPrDeshabilitado, registrarRutasPr } from './workspace/rutas-pr.js';
+import { registrarStudio, registrarStudioDeshabilitado, type OpcionesStudio } from './workspace/rutas-studio.js';
 
 const HEADER_CORRELACION = 'x-correlation-id';
 const FORMATO_CORRELACION = /^[A-Za-z0-9._-]{8,128}$/;
@@ -34,9 +35,11 @@ export interface OpcionesApp {
   modulos?: MapaModulos;
   /** Registry de módulos y carpeta del build del Shell. Sin registry no se publica el Shell. */
   shell?: { registry: ModuloRegistry[]; dir: string };
+  /** Studio (I5-3b): gestor de workspaces y entrada al editor. Necesita login y roles. */
+  studio?: Pick<OpcionesStudio, 'gestor' | 'entradaUrl' | 'entradaSecreto'>;
 }
 
-export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell }: OpcionesApp): FastifyInstance {
+export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio }: OpcionesApp): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.NODE_ENV === 'test' ? 'silent' : config.LOG_LEVEL,
@@ -113,7 +116,14 @@ export function construirApp({ config, chequeos = [], auth, emisor, roles: roles
     } else {
       registrarPrDeshabilitado(app);
     }
+    // I5-3b: abrir/detener workspaces y el editor vía la plataforma (ADR 0024).
+    if (studio && roles) {
+      app.register(async (scope) => registrarStudio(scope, { ...studio, roles, sesiones: auth.sesiones }));
+    } else {
+      registrarStudioDeshabilitado(app);
+    }
   } else {
+    registrarStudioDeshabilitado(app);
     registrarAuthDeshabilitada(app);
     registrarPrDeshabilitado(app);
   }

@@ -21,6 +21,8 @@
     "@fastify/static": "10.1.12",
     "@plataforma/auth": "workspace:*",
     "@plataforma/contracts": "workspace:*",
+    "@plataforma/github": "workspace:*",
+    "@plataforma/workspaces": "workspace:*",
     "fastify": "5.12.8",
     "jose": "6.2.18",
     "openid-client": "6.9.1",
