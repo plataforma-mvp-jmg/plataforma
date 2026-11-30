@@ -205,6 +205,12 @@ importers:
       '@plataforma/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@plataforma/github':
+        specifier: workspace:*
+        version: link:../../packages/github
+      '@plataforma/workspaces':
+        specifier: workspace:*
+        version: link:../../packages/workspaces
       fastify:
         specifier: 5.12.8
         version: 5.12.8

@@ -46,6 +46,12 @@ const esquema = z
     GITHUB_ORG: z.string().regex(/^[A-Za-z0-9-]{1,39}$/).default('plataforma-mvp-jmg'),
     WORKSPACE_APP_CLIENT_ID: opcional(z.string().min(1)),
     WORKSPACE_APP_CLIENT_SECRET: opcional(z.string().min(1)),
+    // I5-3b (ADR 0023/0024): gestor de workspaces y editor vía la plataforma. Sin la clave de la App o
+    // sin el secreto de la entrada (lo genera infra/workspace/red/levantar-red.ps1), /workspaces/* da 503.
+    WORKSPACE_APP_KEY_PATH: opcional(z.string().min(1)),
+    WORKSPACE_IMAGEN: z.string().min(1).default('plat-workspace:local'),
+    WORKSPACE_ENTRADA_URL: z.url().default('http://127.0.0.1:8090'),
+    WORKSPACE_ENTRADA_SECRETO: opcional(z.string().min(32, 'debe tener al menos 32 caracteres')),
 
     // Shell y registry (I1-5). Rutas relativas a apps/api (donde corre `pnpm dev`).
     REGISTRY_DIR: z.string().min(1).default('../../registry'),
