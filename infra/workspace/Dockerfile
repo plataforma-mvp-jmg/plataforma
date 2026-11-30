@@ -57,5 +57,14 @@ ENV CLAUDE_CONFIG_DIR=/home/coder/.claude
 RUN mkdir -p /home/coder/proyecto /home/coder/.claude \
  && chown coder:coder /home/coder/proyecto /home/coder/.claude
 
+# Instrucciones de la plataforma para el agente (memoria de la organización de Claude Code): de root,
+# solo lectura, prioridad sobre las del repo. Entre otras cosas: el PR se abre con el botón del Studio.
+COPY --chmod=0444 CLAUDE.md /etc/claude-code/CLAUDE.md
+# Atajo para completar el login de Claude Code (su callback escucha en un puerto del contenedor).
+COPY --chmod=0555 completar-login.sh /usr/local/bin/completar-login
+# Ajustes del editor: sin el chat/Copilot de VS Code (el agente es Claude Code), sin telemetría ni
+# actualizaciones. Son valores por defecto de la máquina (UX), no un control de seguridad.
+COPY --chown=coder:coder code-server-settings.json /home/coder/.local/share/code-server/Machine/settings.json
+
 USER coder
 WORKDIR /home/coder

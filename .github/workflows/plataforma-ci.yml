@@ -70,6 +70,9 @@ jobs:
             # Entre paréntesis: en sh, una redirección fallida sobre ":" corta el script entero.
             if (: > /etc/claude-code/managed-settings.json) 2>/dev/null; then echo "managed-settings.json es escribible"; exit 1; fi
             if (: > /opt/plataforma/hooks/bash-guard.sh) 2>/dev/null; then echo "los hooks son escribibles"; exit 1; fi
+            if (: > /etc/claude-code/CLAUDE.md) 2>/dev/null; then echo "las instrucciones de la plataforma son escribibles"; exit 1; fi
+            grep -q "Abrir PR" /etc/claude-code/CLAUDE.md
+            jq -e ".\"chat.disableAIFeatures\" == true" /home/coder/.local/share/code-server/Machine/settings.json
             jq -e ".allowManagedPermissionRulesOnly and .allowManagedHooksOnly" /etc/claude-code/managed-settings.json'
 
   resumen:
