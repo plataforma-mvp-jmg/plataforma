@@ -6,10 +6,11 @@ import { connect } from 'node:net';
 import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import replyFrom from '@fastify/reply-from';
-import { ErrorWorkspace, hashPersona, type EstadoWorkspace, type PedidoWorkspace } from '@plataforma/workspaces';
+import { repoParaWorkspace, type ModuloResumen } from '@plataforma/contracts';
+import { ErrorWorkspace, hashPersona, ramaWorkspace, type EstadoWorkspace, type PedidoWorkspace } from '@plataforma/workspaces';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { COOKIE_SESION } from '../auth/rutas.js';
-import type { ProveedorRoles } from '../auth/roles.js';
+import type { ProveedorRoles, RolesUsuario } from '../auth/roles.js';
 import type { AlmacenSesiones, UsuarioSesion } from '../auth/sesiones.js';
 import { enviarProblema } from '../http/problema.js';
 
@@ -19,8 +20,21 @@ export interface GestorStudio {
   estado(sub: string, modulo: string): Promise<EstadoWorkspace | null>;
 }
 
+/** Módulo del registry tal como lo necesita el Studio. */
+export type ModuloStudio = ModuloResumen & { nombre?: string };
+
+/**
+ * Quién puede trabajar en un módulo desde el Studio: quien tiene algún rol en ese módulo, o
+ * admin_plataforma. Un creador no propone cambios en módulos ajenos (igual los revisa Sistemas).
+ */
+export function puedeEditar(roles: RolesUsuario, modulo: string): boolean {
+  return roles.plataforma.includes('admin_plataforma') || (roles.modulos[modulo]?.length ?? 0) > 0;
+}
+
 export interface OpcionesStudio {
   gestor: GestorStudio;
+  /** Registry vigente (para listar los módulos editables). */
+  registry: () => readonly ModuloStudio[];
   roles: ProveedorRoles;
   sesiones: AlmacenSesiones;
   /** Entrada de ADR 0022, p. ej. http://127.0.0.1:8090 */
@@ -39,16 +53,32 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
   const entrada = new URL(o.entradaUrl);
 
   /** Sesión + creador + GitHub asociado. Devuelve el motivo del rechazo o los datos de la persona. */
-  async function persona(usuario: UsuarioSesion | null): Promise<{ status: 401 | 403; motivo: string } | { github: string; usuario: UsuarioSesion }> {
+  async function persona(
+    usuario: UsuarioSesion | null,
+  ): Promise<{ status: 401 | 403; motivo: string } | { github: string; usuario: UsuarioSesion; roles: RolesUsuario }> {
     if (!usuario) return { status: 401, motivo: 'No autenticado' };
     const r = await o.roles.obtenerRoles(usuario);
     if (!r.plataforma.includes('creador')) return { status: 403, motivo: 'Hace falta el rol creador' };
     if (!r.github) return { status: 403, motivo: 'Tu usuario no tiene una cuenta de GitHub asociada' };
-    return { github: r.github, usuario };
+    return { github: r.github, usuario, roles: r };
   }
 
-  /** El workspace es de esta persona si el hash de su nombre es el de su `sub`. */
-  const esSuyo = (nombre: string, sub: string) => NOMBRE.exec(nombre)?.[1] === hashPersona(sub);
+  /** Persona habilitada + módulo válido + rol en ese módulo. */
+  async function personaEnModulo(req: FastifyRequest<{ Params: { modulo: string } }>, reply: FastifyReply) {
+    const p = await persona(req.usuario);
+    if ('status' in p) return enviarProblema(req, reply, p.status, p.motivo);
+    if (!MODULO.test(req.params.modulo)) return enviarProblema(req, reply, 400, 'Módulo inválido');
+    if (!puedeEditar(p.roles, req.params.modulo)) return enviarProblema(req, reply, 403, 'No tenés un rol en ese módulo');
+    return p;
+  }
+  const esRespuesta = (x: unknown): x is FastifyReply => typeof x === 'object' && x !== null && 'sent' in x;
+
+  /**
+   * El workspace es de esta persona si el hash de su nombre es el de su `sub`, y sigue teniendo un rol
+   * en el módulo (`ws-<módulo>-<hash>`): si se lo quitan, pierde también el editor ya abierto.
+   */
+  const esSuyo = (nombre: string, sub: string, roles: RolesUsuario) =>
+    NOMBRE.exec(nombre)?.[1] === hashPersona(sub) && puedeEditar(roles, nombre.slice(3, -11));
 
   const conGestor = async <T>(req: FastifyRequest, reply: FastifyReply, f: () => Promise<T>) => {
     try {
@@ -60,11 +90,34 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
   };
 
   // --- API del Studio ---------------------------------------------------------------------------
-  app.get<{ Params: { modulo: string } }>('/workspaces/:modulo', async (req, reply) => {
+  // Módulos que la persona puede trabajar en el Studio, con el estado de su workspace.
+  app.get('/workspaces', async (req, reply) => {
     reply.header('cache-control', 'no-store');
     const p = await persona(req.usuario);
     if ('status' in p) return enviarProblema(req, reply, p.status, p.motivo);
-    if (!MODULO.test(req.params.modulo)) return enviarProblema(req, reply, 400, 'Módulo inválido');
+    const registry = o.registry();
+    const editables = registry.filter((m) => repoParaWorkspace(registry, m.id).ok && puedeEditar(p.roles, m.id));
+    return conGestor(req, reply, async () => ({
+      rama: ramaWorkspace(p.github),
+      modulos: await Promise.all(
+        editables.map(async (m) => {
+          const ws = await o.gestor.estado(p.usuario.sub, m.id);
+          return {
+            id: m.id,
+            nombre: m.nombre ?? m.id,
+            repo: m.repo,
+            riesgo: m.riesgo,
+            workspace: ws ? { corriendo: ws.corriendo, url: urlEditor(ws.nombre) } : null,
+          };
+        }),
+      ),
+    }));
+  });
+
+  app.get<{ Params: { modulo: string } }>('/workspaces/:modulo', async (req, reply) => {
+    reply.header('cache-control', 'no-store');
+    const p = await personaEnModulo(req, reply);
+    if (esRespuesta(p)) return p;
     return conGestor(req, reply, async () => {
       const ws = await o.gestor.estado(p.usuario.sub, req.params.modulo);
       return ws ? { ...ws, url: urlEditor(ws.nombre) } : { modulo: req.params.modulo, existe: false };
@@ -74,9 +127,8 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
   // POST + cookie SameSite=Lax: otro sitio no puede crear ni detener workspaces a nombre de alguien.
   app.post<{ Params: { modulo: string } }>('/workspaces/:modulo/abrir', async (req, reply) => {
     reply.header('cache-control', 'no-store');
-    const p = await persona(req.usuario);
-    if ('status' in p) return enviarProblema(req, reply, p.status, p.motivo);
-    if (!MODULO.test(req.params.modulo)) return enviarProblema(req, reply, 400, 'Módulo inválido');
+    const p = await personaEnModulo(req, reply);
+    if (esRespuesta(p)) return p;
     return conGestor(req, reply, async () => {
       const ws = await o.gestor.asegurar({ sub: p.usuario.sub, github: p.github, modulo: req.params.modulo });
       req.log.info({ sub: p.usuario.sub, workspace: ws.nombre }, 'workspace abierto');
@@ -85,9 +137,8 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
   });
 
   app.post<{ Params: { modulo: string } }>('/workspaces/:modulo/detener', async (req, reply) => {
-    const p = await persona(req.usuario);
-    if ('status' in p) return enviarProblema(req, reply, p.status, p.motivo);
-    if (!MODULO.test(req.params.modulo)) return enviarProblema(req, reply, 400, 'Módulo inválido');
+    const p = await personaEnModulo(req, reply);
+    if (esRespuesta(p)) return p;
     return conGestor(req, reply, async () => {
       await o.gestor.detener(p.usuario.sub, req.params.modulo);
       return reply.code(204).send();
@@ -108,7 +159,7 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
         if (p.status === 401 && html) return reply.redirect(`/auth/login?returnTo=${encodeURIComponent(req.url)}`, 302);
         return enviarProblema(req, reply, p.status, p.motivo);
       }
-      if (!esSuyo(nombre, p.usuario.sub)) return enviarProblema(req, reply, 404, 'Workspace inexistente');
+      if (!esSuyo(nombre, p.usuario.sub, p.roles)) return enviarProblema(req, reply, 404, 'Workspace inexistente');
       const resto = req.url.slice(`${PREFIJO}${nombre}`.length);
       // code-server usa rutas relativas: sin la barra final se rompen.
       if (resto === '' || resto.startsWith('?')) return reply.redirect(`${PREFIJO}${nombre}/${resto}`, 302);
@@ -156,7 +207,7 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
     const usuario = await usuarioDeCookie(req.headers.cookie);
     const p = await persona(usuario);
     if ('status' in p) return cerrar(socket, p.status);
-    if (!esSuyo(nombre, p.usuario.sub)) return cerrar(socket, 404);
+    if (!esSuyo(nombre, p.usuario.sub, p.roles)) return cerrar(socket, 404);
 
     const resto = url.slice(`${PREFIJO}${nombre}`.length) || '/';
     const destino = connect(Number(entrada.port || 80), entrada.hostname);
@@ -196,6 +247,7 @@ function cerrar(socket: Duplex, status: number): void {
 export function registrarStudioDeshabilitado(app: FastifyInstance): void {
   const noDisponible = async (req: FastifyRequest, reply: FastifyReply) =>
     enviarProblema(req, reply, 503, 'Studio no configurado (faltan la clave de la App del workspace o el secreto de la entrada)');
+  app.get('/workspaces', noDisponible);
   app.get('/workspaces/:modulo', noDisponible);
   app.post('/workspaces/:modulo/abrir', noDisponible);
   app.post('/workspaces/:modulo/detener', noDisponible);

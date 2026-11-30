@@ -41,11 +41,13 @@ const registry = cargarRegistry(resolve(config.REGISTRY_DIR));
 const shell = { registry, dir: resolve(config.SHELL_DIR) };
 
 // I5-3b (ADR 0023/0024): gestor de workspaces, si están la clave de la App y el secreto de la entrada.
+// El registry se relee en cada uso: un módulo retirado deja de ser editable sin reiniciar.
+const registryVivo = () => cargarRegistry(resolve(config.REGISTRY_DIR));
 const gestor =
   config.WORKSPACE_APP_KEY_PATH && config.WORKSPACE_APP_CLIENT_ID && config.WORKSPACE_ENTRADA_SECRETO
     ? new GestorWorkspaces({
         docker: dockerCli(),
-        registry: () => cargarRegistry(resolve(config.REGISTRY_DIR)),
+        registry: registryVivo,
         emitirToken: crearEmisorTokensRepo({
           clientId: config.WORKSPACE_APP_CLIENT_ID,
           clavePrivada: readFileSync(config.WORKSPACE_APP_KEY_PATH, 'utf8'),
@@ -58,7 +60,7 @@ const gestor =
     : undefined;
 const studio =
   gestor && config.WORKSPACE_ENTRADA_SECRETO
-    ? { gestor, entradaUrl: config.WORKSPACE_ENTRADA_URL, entradaSecreto: config.WORKSPACE_ENTRADA_SECRETO }
+    ? { gestor, registry: registryVivo, entradaUrl: config.WORKSPACE_ENTRADA_URL, entradaSecreto: config.WORKSPACE_ENTRADA_SECRETO }
     : undefined;
 
 const app = construirApp({ config, emisor, roles, modulos, shell, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}) });

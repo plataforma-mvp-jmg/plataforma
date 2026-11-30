@@ -11,7 +11,13 @@ import { registrarStudio, type GestorStudio } from '../src/workspace/rutas-studi
 
 const SECRETO_COOKIE = 'c'.repeat(40);
 const SECRETO_ENTRADA = 'e'.repeat(40);
-const CREADORA: RolesUsuario = { plataforma: ['creador'], modulos: {}, empresas: [], github: 'Ana-Dev' };
+const CREADORA: RolesUsuario = { plataforma: ['creador'], modulos: { 'notas-piloto': ['operador'], 'sin-ws': ['operador'] }, empresas: [], github: 'Ana-Dev' };
+const REGISTRY = [
+  { id: 'notas-piloto', nombre: 'Notas', repo: 'modulo-notas-piloto', estado: 'produccion', riesgo: 'medio' as const },
+  { id: 'sin-ws', nombre: 'Sin workspace', repo: 'modulo-sin-ws', estado: 'en_desarrollo', riesgo: 'bajo' as const },
+  { id: 'ajeno', nombre: 'Ajeno', repo: 'modulo-ajeno', estado: 'produccion', riesgo: 'bajo' as const },
+  { id: 'viejo', nombre: 'Viejo', repo: 'modulo-viejo', estado: 'retirado', riesgo: 'bajo' as const },
+];
 
 /** Entrada simulada (ADR 0022): registra lo que le llega por HTTP y por upgrade. */
 function entradaFalsa() {
@@ -61,7 +67,7 @@ async function montar(roles: RolesUsuario = CREADORA) {
   });
   const gestor = gestorFalso();
   const proveedor: ProveedorRoles = { obtenerRoles: async () => roles };
-  await app.register(async (scope) => registrarStudio(scope, { gestor, roles: proveedor, sesiones, entradaUrl: `http://127.0.0.1:${puerto}`, entradaSecreto: SECRETO_ENTRADA }));
+  await app.register(async (scope) => registrarStudio(scope, { gestor, registry: () => REGISTRY, roles: proveedor, sesiones, entradaUrl: `http://127.0.0.1:${puerto}`, entradaSecreto: SECRETO_ENTRADA }));
   await app.listen({ port: 0, host: '127.0.0.1' });
   abiertos.push({ cerrar: async () => { await app.close(); entrada.srv.closeAllConnections(); entrada.srv.close(); } });
   const sesion = async (sub: string) => app.signCookie(await sesiones.crear({ sub, email: `${sub}@ejemplo.test`, nombre: null, dominio: null }));
@@ -156,5 +162,33 @@ describe('Studio (ADR 0024)', () => {
     expect((await app.inject({ method: 'POST', url: '/workspaces/notas-piloto/detener', cookies: c })).statusCode).toBe(204);
     expect((await app.inject({ method: 'POST', url: '/workspaces/X/abrir', cookies: c })).statusCode).toBe(400);
     expect(hashPersona('ana')).toHaveLength(10);
+  });
+});
+
+describe('Studio: módulos que cada persona puede trabajar', () => {
+  it('lista solo módulos vigentes donde tiene rol, con su rama y el estado del workspace', async () => {
+    const { app, sesion } = await montar();
+    const r = await app.inject({ method: 'GET', url: '/workspaces', cookies: { [COOKIE_SESION]: await sesion('ana') } });
+    expect(r.statusCode).toBe(200);
+    const cuerpo = r.json() as { rama: string; modulos: { id: string; workspace: unknown }[] };
+    expect(cuerpo.rama).toBe('ws/ana-dev');
+    expect(cuerpo.modulos.map((m) => m.id)).toEqual(['notas-piloto', 'sin-ws']);
+    expect(cuerpo.modulos[1]?.workspace).toBeNull();
+  });
+
+  it('admin_plataforma ve todos los vigentes; nadie ve los retirados', async () => {
+    const m = await montar({ ...CREADORA, plataforma: ['creador', 'admin_plataforma'], modulos: {} });
+    const r = await m.app.inject({ method: 'GET', url: '/workspaces', cookies: { [COOKIE_SESION]: await m.sesion('ana') } });
+    expect((r.json() as { modulos: { id: string }[] }).modulos.map((x) => x.id)).toEqual(['notas-piloto', 'sin-ws', 'ajeno']);
+  });
+
+  it('sin rol en el módulo no abre el workspace ni entra al editor (aunque sea suyo)', async () => {
+    const { app, gestor, entrada, sesion } = await montar();
+    const c = { [COOKIE_SESION]: await sesion('ana') };
+    expect((await app.inject({ method: 'POST', url: '/workspaces/ajeno/abrir', cookies: c })).statusCode).toBe(403);
+    expect(gestor.pedidos).toHaveLength(0);
+    const propioSinRol = nombreWorkspace('ana', 'ajeno');
+    expect((await app.inject({ method: 'GET', url: `/studio/w/${propioSinRol}/`, cookies: c })).statusCode).toBe(404);
+    expect(entrada.vistos).toHaveLength(0);
   });
 });

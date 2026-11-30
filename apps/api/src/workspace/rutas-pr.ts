@@ -8,6 +8,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { ProveedorRoles } from '../auth/roles.js';
 import { enviarProblema } from '../http/problema.js';
+import { puedeEditar } from './rutas-studio.js';
 
 export const COOKIE_PR = 'plat_pr';
 const VIDA_TX_S = 600;
@@ -66,6 +67,7 @@ export function registrarRutasPr(app: FastifyInstance, o: OpcionesPr): void {
     const roles = await o.roles.obtenerRoles(req.usuario);
     if (!roles.plataforma.includes('creador')) return enviarProblema(req, reply, 403, 'Hace falta el rol creador');
     if (!roles.github) return enviarProblema(req, reply, 403, 'Tu usuario no tiene una cuenta de GitHub asociada');
+    if (!puedeEditar(roles, p.data.modulo)) return enviarProblema(req, reply, 403, 'No tenés un rol en ese módulo');
     const destino = repoParaWorkspace(o.registry, p.data.modulo);
     if (!destino.ok) return enviarProblema(req, reply, 422, destino.motivo);
 
@@ -93,7 +95,9 @@ export function registrarRutasPr(app: FastifyInstance, o: OpcionesPr): void {
 
     // Se vuelve a leer: si le sacaron el rol o cambió la cuenta asociada mientras tanto, no sigue.
     const roles = await o.roles.obtenerRoles(req.usuario);
-    if (!roles.plataforma.includes('creador') || !roles.github) return enviarProblema(req, reply, 403, 'Sin permiso para abrir PRs');
+    if (!roles.plataforma.includes('creador') || !roles.github || !puedeEditar(roles, tx.data.modulo)) {
+      return enviarProblema(req, reply, 403, 'Sin permiso para abrir PRs');
+    }
     const destino = repoParaWorkspace(o.registry, tx.data.modulo);
     if (!destino.ok || destino.repo !== tx.data.repo) return enviarProblema(req, reply, 422, 'El módulo ya no admite cambios');
 
