@@ -9,7 +9,7 @@ const registry = [
   { id: 'notas-piloto', repo: 'modulo-notas-piloto', estado: 'produccion', riesgo: 'medio' as const },
   { id: 'viejo', repo: 'modulo-viejo', estado: 'retirado', riesgo: 'bajo' as const },
 ];
-const CREADORA: RolesUsuario = { plataforma: ['creador'], modulos: {}, empresas: [], github: 'Ana-Dev' };
+const CREADORA: RolesUsuario = { plataforma: ['creador'], modulos: { 'notas-piloto': ['operador'], viejo: ['operador'] }, empresas: [], github: 'Ana-Dev' };
 
 interface Llamada { metodo: string; url: string; body?: unknown; auth?: string }
 
@@ -109,9 +109,11 @@ describe('abrir PR a nombre de la persona (I5-3a)', () => {
     expect(sinSesion.statusCode).toBe(401);
     const sinRol = await (await crearApp({ ...CREADORA, plataforma: ['usuario'] }, gh.fetchFn)).inject({ method: 'POST', url: '/workspaces/pr', headers: { 'x-sub': 'ana' }, payload: PEDIDO });
     expect(sinRol.statusCode).toBe(403);
-    const sinGithub: RolesUsuario = { plataforma: ['creador'], modulos: {}, empresas: [] };
+    const sinGithub: RolesUsuario = { plataforma: ['creador'], modulos: { 'notas-piloto': ['operador'] }, empresas: [] };
     const sinCuenta = await (await crearApp(sinGithub, gh.fetchFn)).inject({ method: 'POST', url: '/workspaces/pr', headers: { 'x-sub': 'ana' }, payload: PEDIDO });
     expect(sinCuenta.statusCode).toBe(403);
+    const sinRolEnModulo = await (await crearApp({ ...CREADORA, modulos: {} }, gh.fetchFn)).inject({ method: 'POST', url: '/workspaces/pr', headers: { 'x-sub': 'ana' }, payload: PEDIDO });
+    expect(sinRolEnModulo.statusCode).toBe(403);
     const app = await crearApp(CREADORA, gh.fetchFn);
     const retirado = await app.inject({ method: 'POST', url: '/workspaces/pr', headers: { 'x-sub': 'ana' }, payload: { ...PEDIDO, modulo: 'viejo' } });
     expect(retirado.statusCode).toBe(422);

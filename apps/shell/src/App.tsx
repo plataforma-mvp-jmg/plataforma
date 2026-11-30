@@ -3,6 +3,10 @@ import { useDisclosure } from '@mantine/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { crearApi, NoAutenticadoError, URL_LOGIN, type Modulo, type Usuario } from './api.js';
 import { agruparPorSeccion, iniciales, moduloSeleccionado } from './menu.js';
+import { Studio } from './Studio.js';
+import { esCreador } from './studio-logica.js';
+
+const enStudio = () => new URLSearchParams(window.location.search).get('vista') === 'studio';
 
 const api = crearApi();
 
@@ -14,6 +18,7 @@ type Estado =
 export function App() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
   const [actual, setActual] = useState<Modulo | null>(null);
+  const [studio, setStudio] = useState(enStudio);
   const [abierto, { toggle, close }] = useDisclosure();
 
   useEffect(() => {
@@ -32,6 +37,7 @@ export function App() {
   useEffect(() => {
     const alVolver = () => {
       if (estado.tipo === 'listo') setActual(moduloSeleccionado(window.location.search, estado.modulos));
+      setStudio(enStudio());
     };
     window.addEventListener('popstate', alVolver);
     return () => window.removeEventListener('popstate', alVolver);
@@ -40,11 +46,19 @@ export function App() {
   const abrir = useCallback(
     (m: Modulo | null) => {
       setActual(m);
+      setStudio(false);
       window.history.pushState(null, '', m ? `/?m=${encodeURIComponent(m.id)}` : '/');
       close();
     },
     [close],
   );
+
+  const abrirStudio = useCallback(() => {
+    setActual(null);
+    setStudio(true);
+    window.history.pushState(null, '', '/?vista=studio');
+    close();
+  }, [close]);
 
   const salir = async () => {
     await api.cerrarSesion();
@@ -80,6 +94,7 @@ export function App() {
               Plataforma
             </Title>
             {actual && <Text c="dimmed">/ {actual.nombre}</Text>}
+            {studio && <Text c="dimmed">/ Studio</Text>}
           </Group>
           <Group>
             <Avatar radius="xl" size="sm" color="blue">
@@ -97,6 +112,14 @@ export function App() {
 
       <AppShell.Navbar p="xs">
         <ScrollArea>
+          {esCreador(usuario) && (
+            <Stack gap={2} mb="sm">
+              <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm">
+                Desarrollo
+              </Text>
+              <NavLink label="Studio" description="Trabajá en tus módulos con IA" active={studio} onClick={abrirStudio} />
+            </Stack>
+          )}
           {agruparPorSeccion(modulos).map((s) => (
             <Stack key={s.nombre} gap={2} mb="sm">
               <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm">
@@ -116,7 +139,11 @@ export function App() {
       </AppShell.Navbar>
 
       <AppShell.Main style={{ height: '100vh' }}>
-        {actual ? (
+        {studio && esCreador(usuario) ? (
+          <ScrollArea h="calc(100vh - 56px)">
+            <Studio api={api} />
+          </ScrollArea>
+        ) : actual ? (
           <iframe
             key={actual.id}
             title={actual.nombre}

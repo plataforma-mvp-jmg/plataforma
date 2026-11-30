@@ -39,4 +39,19 @@ esperaría indefinidamente (hallazgo de los tests).
   (compose) no tiene acceso a Docker: ahí el Studio queda deshabilitado (503), a propósito.
 - Configuración: `WORKSPACE_APP_KEY_PATH`, `WORKSPACE_ENTRADA_SECRETO` (lo genera
   `levantar-red.ps1`), y opcionales `WORKSPACE_IMAGEN` y `WORKSPACE_ENTRADA_URL`.
-- Falta la pantalla del Studio en el Shell (botones "Abrir editor", "Detener" y "Abrir PR").
+
+## Actualización 2026-11-30: pantalla del Studio y alcance por módulo
+
+- **Qué módulos puede trabajar cada persona:** los vigentes del registry en los que tiene **algún
+  rol** (archivo de roles), o todos si es `admin_plataforma`. Se aplica en la lista
+  (`GET /workspaces`), al abrir, detener, entrar al editor (HTTP y WebSocket) y abrir el PR: si le
+  quitan el rol en el módulo, pierde también el editor ya abierto. Un creador no propone cambios en
+  módulos ajenos; igual los revisaría Sistemas, pero no tiene sentido habilitarlo.
+- **Pantalla del Studio en el Shell** (solo para creadores): tus módulos con el estado del workspace
+  y los botones *Abrir editor* (pestaña nueva), *Detener* y *Abrir PR* (formulario con título,
+  descripción y cuánto hizo la IA → autorización en GitHub → el PR a tu nombre).
+- **Riesgo conocido, origen compartido:** el editor se sirve desde el mismo origen que la plataforma
+  (`/studio/w/...`). La cookie de sesión es HttpOnly y el editor es nuestro (las extensiones corren del
+  lado del servidor), pero código que corriera en el navegador del editor podría hacer pedidos a la API
+  con la sesión de la persona. En la nube, los workspaces van en un subdominio propio
+  (`ws.<dominio>`) con su propia cookie, para aislar los orígenes.
