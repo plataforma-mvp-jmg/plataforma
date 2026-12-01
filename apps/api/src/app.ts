@@ -36,7 +36,7 @@ export interface OpcionesApp {
   /** Registry de módulos y carpeta del build del Shell. Sin registry no se publica el Shell. */
   shell?: { registry: ModuloRegistry[]; dir: string };
   /** Studio (I5-3b): gestor de workspaces y entrada al editor. Necesita login y roles. */
-  studio?: Pick<OpcionesStudio, 'gestor' | 'entradaUrl' | 'entradaSecreto'>;
+  studio?: Pick<OpcionesStudio, 'gestor' | 'registry' | 'entradaUrl' | 'entradaSecreto'>;
 }
 
 export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio }: OpcionesApp): FastifyInstance {

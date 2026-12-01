@@ -4,6 +4,7 @@ export interface Usuario {
   sub: string;
   email: string | null;
   nombre: string | null;
+  roles?: { plataforma: string[] };
 }
 
 export interface Modulo {
@@ -13,18 +14,56 @@ export interface Modulo {
   url: string;
 }
 
+/** Módulo que la persona puede trabajar en el Studio (ADR 0024). */
+export interface ModuloStudio {
+  id: string;
+  nombre: string;
+  repo: string;
+  riesgo: 'bajo' | 'medio' | 'alto';
+  workspace: { corriendo: boolean; url: string } | null;
+}
+
+export interface PedidoPr {
+  modulo: string;
+  rama: string;
+  titulo: string;
+  descripcion: string;
+  alcanceIa: 'todo' | 'parcial';
+}
+
 export class NoAutenticadoError extends Error {
   override readonly name = 'NoAutenticadoError';
 }
 
+/** Error de la API con el mensaje legible (Problem Details: title). */
+export class ErrorApi extends Error {
+  override readonly name = 'ErrorApi';
+}
+
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-async function getJson<T>(f: Fetch, url: string): Promise<T> {
-  const res = await f(url, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+async function leer<T>(res: Response, url: string): Promise<T> {
   if (res.status === 401) throw new NoAutenticadoError();
-  if (!res.ok) throw new Error(`Error ${res.status} al consultar ${url}`);
-  return (await res.json()) as T;
+  if (!res.ok) {
+    const problema = (await res.json().catch(() => null)) as { title?: string } | null;
+    throw new ErrorApi(problema?.title ?? `Error ${res.status} al consultar ${url}`);
+  }
+  return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
 }
+
+const getJson = async <T>(f: Fetch, url: string) =>
+  leer<T>(await f(url, { credentials: 'same-origin', headers: { accept: 'application/json' } }), url);
+
+const postJson = async <T>(f: Fetch, url: string, cuerpo?: unknown) =>
+  leer<T>(
+    await f(url, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { accept: 'application/json', ...(cuerpo === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(cuerpo === undefined ? {} : { body: JSON.stringify(cuerpo) }),
+    }),
+    url,
+  );
 
 export function crearApi(f: Fetch = (i, init) => fetch(i, init)) {
   return {
@@ -33,6 +72,12 @@ export function crearApi(f: Fetch = (i, init) => fetch(i, init)) {
     async cerrarSesion(): Promise<void> {
       await f('/auth/logout', { method: 'POST', credentials: 'same-origin' });
     },
+    // Studio (ADR 0021/0024)
+    workspaces: () => getJson<{ rama: string; modulos: ModuloStudio[] }>(f, '/workspaces'),
+    abrirWorkspace: (modulo: string) => postJson<{ url: string }>(f, `/workspaces/${encodeURIComponent(modulo)}/abrir`),
+    detenerWorkspace: (modulo: string) => postJson<undefined>(f, `/workspaces/${encodeURIComponent(modulo)}/detener`),
+    /** Devuelve la URL de autorización de GitHub; al volver, la plataforma abre el PR a nombre de la persona. */
+    pedirPr: (p: PedidoPr) => postJson<{ url: string }>(f, '/workspaces/pr', p),
   };
 }
 
