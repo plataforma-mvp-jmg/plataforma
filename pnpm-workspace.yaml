@@ -6,7 +6,7 @@ allowBuilds:
 overrides:
   # Advisory de minimatch (DoS por amplificación de globparts), corregido en 11.0.1.
   # typescript-eslint todavía pide ^10; quitar cuando suba a ^11.
-  minimatch: 11.0.8
-  # GHSA-ghv9-86vm-4v8m (critica, CVSS 9.2) en cross-spawn 7.0.6, corregida en 7.1.0. Llega via eslint
+  minimatch: 11.0.10
+  # GHSA-ghv9-86vm-4v8m (critica, CVSS 9.2) en cross-spawn 7.0.6, corregida en 7.1.0; GHSA-w3gc-668g-rf8f (alta) en 7.1.0, corregida en 7.1.1. Llega via eslint
   # (pide ^7.0.6). Quitar cuando eslint la traiga sola.
-  cross-spawn: 7.1.0
+  cross-spawn: 7.1.1
