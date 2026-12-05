@@ -1,0 +1,31 @@
+# Crea (o rota) el usuario "latido" en el Postgres de los pilotos y guarda su URL como secret
+# LATIDO_DB_URL en el repo plataforma. No imprime credenciales. Solo ASCII (PowerShell 5.1).
+# El usuario solo puede conectarse: SELECT 1 para que Supabase (plan gratuito) no pause el proyecto.
+$ErrorActionPreference = 'Stop'
+$admin = (Select-String -Path 'C:\dev\plataforma\infra\local\deployer.env' -Pattern '^DB_ADMIN_URL=(.+)$').Matches[0].Groups[1].Value.Trim()
+$u = [Uri]$admin
+$ref = ($u.UserInfo.Split(':')[0] -split '\.', 2)[1]
+if (-not $ref) { throw 'no se encontro la referencia del proyecto en DB_ADMIN_URL' }
+
+$bytes = New-Object byte[] 24
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$pw = ([Convert]::ToBase64String($bytes) -replace '[^A-Za-z0-9]', '').Substring(0, 28)
+
+$sql = @"
+\set ON_ERROR_STOP off
+CREATE ROLE latido LOGIN PASSWORD :'pw' CONNECTION LIMIT 2;
+\set ON_ERROR_STOP on
+ALTER ROLE latido WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD :'pw' CONNECTION LIMIT 2;
+ALTER ROLE latido SET statement_timeout = '5s';
+SELECT 'rol latido listo' AS estado;
+"@
+$sql | docker run --rm -i -e "ADMIN_URL=$admin" -e "PW=$pw" postgres:17-alpine sh -c 'psql "$ADMIN_URL" -q -t -v pw="$PW"' 2>&1 | Where-Object { $_ -notmatch 'already exists' }
+if ($LASTEXITCODE -ne 0) { throw 'no se pudo crear o actualizar el rol' }
+
+$url = "postgresql://latido.${ref}:${pw}@$($u.Host):$($u.Port)/postgres?sslmode=require"
+$url | gh secret set LATIDO_DB_URL -R plataforma-mvp-jmg/plataforma
+if ($LASTEXITCODE -ne 0) { throw 'no se pudo guardar el secret' }
+'secret LATIDO_DB_URL guardado en plataforma'
+
+$r = docker run --rm -e "URL=$url" postgres:17-alpine sh -c 'psql "$URL" -q -t -c "select 1"' 2>&1
+"prueba con el usuario latido: $(($r -join ' ').Trim())"
