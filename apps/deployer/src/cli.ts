@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { crearVerificadorAtestacion } from './atestacion.js';
 import { modulosDesplegables, procesarModulo } from './ciclo.js';
 import { crearDocker } from './docker.js';
+import { crearLatido } from './latido.js';
 import { crearMapa } from './mapa.js';
 import { crearProveedorBase } from './postgres.js';
 import { crearSalud } from './salud.js';
@@ -71,6 +72,14 @@ const vigilante = crearVigilante({
   guardar: guardarEstadoEn(join(dirname(c.MAPA_PATH), `salud.${c.ENTORNO}.json`)),
   log,
 });
+// ADR 0029: latido en una variable de Actions (token aparte, solo Variables write).
+const tokenLatido = crearProveedorTokenApp({
+  clientId: c.DEPLOYER_CLIENT_ID,
+  clavePrivada: readFileSync(c.DEPLOYER_CLAVE_PATH, 'utf8'),
+  org: c.ORG,
+  permisos: { actions_variables: 'write', metadata: 'read' },
+});
+const latir = crearLatido({ gh: crearClienteGitHub({ token: tokenLatido }), org: c.ORG, repo: c.AVISOS_REPO, entorno: c.ENTORNO, log });
 let proximaVigilancia = 0;
 
 let activo = true;
@@ -84,6 +93,7 @@ while (activo) {
     } catch (err) {
       log(`vigilancia: ${(err as Error).message}`);
     }
+    await latir();
   }
   for (const m of modulosDesplegables(cargarRegistry(c.REGISTRY_DIR))) {
     try {
