@@ -1,0 +1,30 @@
+# Latido diario de la base de los módulos piloto (ADR 0025). El plan gratuito de Supabase pausa el
+# proyecto tras 7 días sin actividad (hallazgo 12 de I5: tareas quedó caído en staging y producción).
+# Corre en GitHub, no en la PC: si la PC está apagada una semana, el latido sigue.
+# Usa el rol "latido" (solo puede conectarse; SELECT 1). Si falla, GitHub avisa por mail a quien
+# modificó por última vez este workflow. Se elimina al pasar las bases al Postgres pago (producción).
+name: latido-bases
+
+on:
+  schedule:
+    - cron: '17 11 * * *' # 08:17 de Argentina
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  latido:
+    name: latido (Postgres de los pilotos)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: SELECT 1
+        env:
+          LATIDO_DB_URL: ${{ secrets.LATIDO_DB_URL }}
+        run: |
+          if [ -z "$LATIDO_DB_URL" ]; then
+            echo "::error::falta el secret LATIDO_DB_URL (infra/local/crear-latido.ps1)"
+            exit 1
+          fi
+          psql "$LATIDO_DB_URL" -q -t -c 'select 1' > /dev/null
+          echo "base activa"
