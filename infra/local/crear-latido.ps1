@@ -15,7 +15,10 @@ $sql = @"
 \set ON_ERROR_STOP off
 CREATE ROLE latido LOGIN PASSWORD :'pw' CONNECTION LIMIT 2;
 \set ON_ERROR_STOP on
-ALTER ROLE latido WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD :'pw' CONNECTION LIMIT 2;
+-- Sin NOSUPERUSER/NOCREATEDB/NOCREATEROLE: un rol nuevo ya nace sin esos permisos, y desde Postgres 16
+-- solo un superusuario puede tocar el atributo SUPERUSER (aun para quitarlo).
+ALTER ROLE latido WITH LOGIN NOINHERIT PASSWORD :'pw' CONNECTION LIMIT 2;
+SELECT rolsuper, rolcreatedb, rolcreaterole FROM pg_roles WHERE rolname = 'latido';
 ALTER ROLE latido SET statement_timeout = '5s';
 SELECT 'rol latido listo' AS estado;
 "@
