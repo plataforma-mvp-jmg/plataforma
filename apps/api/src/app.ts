@@ -16,6 +16,7 @@ import { enviarProblema } from './http/problema.js';
 import type { ModuloRegistry } from './registry/registry.js';
 import { registrarShell } from './shell/rutas.js';
 import { registrarRutasSistema, type ChequeoListo } from './sistema/rutas.js';
+import { registrarAlta, registrarAltaDeshabilitada, type OpcionesAlta } from './workspace/rutas-alta.js';
 import { registrarPrDeshabilitado, registrarRutasPr } from './workspace/rutas-pr.js';
 import { registrarStudio, registrarStudioDeshabilitado, type OpcionesStudio } from './workspace/rutas-studio.js';
 
@@ -37,9 +38,11 @@ export interface OpcionesApp {
   shell?: { registry: ModuloRegistry[]; dir: string };
   /** Studio (I5-3b): gestor de workspaces y entrada al editor. Necesita login y roles. */
   studio?: Pick<OpcionesStudio, 'gestor' | 'registry' | 'entradaUrl' | 'entradaSecreto'>;
+  /** Alta de módulos desde el Studio (ADR 0028): cliente de GitHub acotado al repo del registry. */
+  altas?: Pick<OpcionesAlta, 'gh' | 'registry'>;
 }
 
-export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio }: OpcionesApp): FastifyInstance {
+export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio, altas }: OpcionesApp): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.NODE_ENV === 'test' ? 'silent' : config.LOG_LEVEL,
@@ -122,10 +125,17 @@ export function construirApp({ config, chequeos = [], auth, emisor, roles: roles
     } else {
       registrarStudioDeshabilitado(app);
     }
+    // ADR 0028: alta de módulos desde el Studio.
+    if (altas && roles) {
+      app.after(() => registrarAlta(app, { ...altas, roles, org: config.GITHUB_ORG }));
+    } else {
+      registrarAltaDeshabilitada(app);
+    }
   } else {
     registrarStudioDeshabilitado(app);
     registrarAuthDeshabilitada(app);
     registrarPrDeshabilitado(app);
+    registrarAltaDeshabilitada(app);
   }
 
   if (emisor) app.after(() => registrarRutasJwt(app, { emisor, diagnostico: config.ENTORNO === 'local', ...(roles ? { roles } : {}) }));

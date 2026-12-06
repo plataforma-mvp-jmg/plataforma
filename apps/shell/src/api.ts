@@ -36,6 +36,23 @@ export interface PedidoPr {
   alcanceIa: 'todo' | 'parcial';
 }
 
+/** Pedido de alta de un módulo nuevo (ADR 0028). */
+export interface PedidoAlta {
+  id: string;
+  nombre: string;
+  objetivo: string;
+  area: string;
+  empresas: ('corretaje' | 'acopio' | 'insumos')[];
+  productOwner: string;
+  riesgo: 'bajo' | 'medio' | 'alto';
+  criticidad: 'baja' | 'media' | 'alta';
+  clasificacion: 'publica' | 'interna' | 'confidencial' | 'restringida';
+  datosPersonales: boolean;
+  sox: boolean;
+  justificacionSox: string;
+  seccion: string;
+}
+
 export class NoAutenticadoError extends Error {
   override readonly name = 'NoAutenticadoError';
 }
@@ -83,6 +100,8 @@ export function crearApi(f: Fetch = (i, init) => fetch(i, init)) {
     detenerWorkspace: (modulo: string) => postJson<undefined>(f, `/workspaces/${encodeURIComponent(modulo)}/detener`),
     /** Devuelve la URL de autorización de GitHub; al volver, la plataforma abre el PR a nombre de la persona. */
     pedirPr: (p: PedidoPr) => postJson<{ url: string }>(f, '/workspaces/pr', p),
+    /** Abre el PR de alta en el registry; Sistemas lo revisa (ADR 0028). */
+    pedirAlta: (p: PedidoAlta) => postJson<{ url: string; numero: number }>(f, '/studio/altas', p),
   };
 }
 
