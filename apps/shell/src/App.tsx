@@ -19,7 +19,7 @@ import {
 import { useDisclosure } from '@mantine/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { crearApi, NoAutenticadoError, URL_LOGIN, type Modulo, type Usuario } from './api.js';
-import { agruparPorSeccion, iniciales, moduloSeleccionado } from './menu.js';
+import { agruparPorSeccion, iniciales, moduloSeleccionado, urlConTema } from './menu.js';
 import { Inicio } from './Inicio.js';
 import { PRESENTACION_ESTADO } from './inicio-logica.js';
 import { Studio } from './Studio.js';
@@ -39,6 +39,8 @@ export function App() {
   const [actual, setActual] = useState<Modulo | null>(null);
   const [studio, setStudio] = useState(enStudio);
   const [abierto, { toggle, close }] = useDisclosure();
+  // Los módulos (plantilla 0.8.0) siguen el modo que eligió la persona: se lo pasa ?tema= al abrirlos.
+  const esquema = useComputedColorScheme('light', { getInitialValueInEffect: false });
 
   useEffect(() => {
     Promise.all([api.usuario(), api.modulos()])
@@ -201,10 +203,10 @@ export function App() {
           </ScrollArea>
         ) : actual ? (
           <iframe
-            key={actual.id}
+            key={`${actual.id}-${esquema}`}
             title={actual.nombre}
-            src={actual.url}
-            style={{ border: 0, width: '100%', height: 'calc(100vh - 64px)', display: 'block', background: '#FFFFFF' }}
+            src={urlConTema(actual.url, esquema)}
+            style={{ border: 0, width: '100%', height: 'calc(100vh - 64px)', display: 'block', background: 'transparent' }}
           />
         ) : (
           <ScrollArea h="calc(100vh - 64px)">
