@@ -1,8 +1,25 @@
-import { AppShell, Avatar, Burger, Button, Center, Group, Loader, NavLink, ScrollArea, Stack, Text, UnstyledButton } from '@mantine/core';
+import {
+  ActionIcon,
+  AppShell,
+  Avatar,
+  Burger,
+  Button,
+  Center,
+  Group,
+  Loader,
+  NavLink,
+  ScrollArea,
+  Select,
+  Stack,
+  Text,
+  UnstyledButton,
+  useComputedColorScheme,
+  useMantineColorScheme,
+} from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { crearApi, NoAutenticadoError, URL_LOGIN, type Modulo, type Usuario } from './api.js';
-import { agruparPorSeccion, iniciales, moduloSeleccionado } from './menu.js';
+import { agruparPorSeccion, iniciales, moduloSeleccionado, urlConTema } from './menu.js';
 import { Inicio } from './Inicio.js';
 import { PRESENTACION_ESTADO } from './inicio-logica.js';
 import { Studio } from './Studio.js';
@@ -22,6 +39,8 @@ export function App() {
   const [actual, setActual] = useState<Modulo | null>(null);
   const [studio, setStudio] = useState(enStudio);
   const [abierto, { toggle, close }] = useDisclosure();
+  // Los módulos (plantilla 0.8.0) siguen el modo que eligió la persona: se lo pasa ?tema= al abrirlos.
+  const esquema = useComputedColorScheme('light', { getInitialValueInEffect: false });
 
   useEffect(() => {
     Promise.all([api.usuario(), api.modulos()])
@@ -117,16 +136,20 @@ export function App() {
               </Text>
             )}
           </Group>
-          <Group gap={10} wrap="nowrap" bg="white" bd="1px solid pizarra.2" p={4} pr={6} style={{ borderRadius: 14 }}>
+          <Group gap="sm" wrap="nowrap">
+          <BuscadorModulos modulos={modulos} onElegir={abrir} />
+          <BotonModo />
+          <Group gap={10} wrap="nowrap" className="superficie" bd="1px solid pizarra.2" p={4} pr={6} style={{ borderRadius: 14 }}>
             <Avatar radius="md" size={32} color="pizarra.7" variant="filled">
               {iniciales(usuario.nombre, usuario.email)}
             </Avatar>
             <Text size="sm" fw={600} visibleFrom="sm">
               {usuario.nombre ?? usuario.email}
             </Text>
-            <Button variant="subtle" color="pizarra.7" size="xs" onClick={() => void salir()}>
+            <Button variant="subtle" color="gray" size="xs" onClick={() => void salir()}>
               Cerrar sesión
             </Button>
+          </Group>
           </Group>
         </Group>
       </AppShell.Header>
@@ -180,10 +203,10 @@ export function App() {
           </ScrollArea>
         ) : actual ? (
           <iframe
-            key={actual.id}
+            key={`${actual.id}-${esquema}`}
             title={actual.nombre}
-            src={actual.url}
-            style={{ border: 0, width: '100%', height: 'calc(100vh - 64px)', display: 'block', background: '#FFFFFF' }}
+            src={urlConTema(actual.url, esquema)}
+            style={{ border: 0, width: '100%', height: 'calc(100vh - 64px)', display: 'block', background: 'transparent' }}
           />
         ) : (
           <ScrollArea h="calc(100vh - 64px)">
@@ -192,6 +215,66 @@ export function App() {
         )}
       </AppShell.Main>
     </AppShell>
+  );
+}
+
+/** Buscador de módulos del menú (ADR 0026): escribir, elegir y abrir. */
+function BuscadorModulos({ modulos, onElegir }: { modulos: Modulo[]; onElegir: (m: Modulo) => void }) {
+  const [valor, setValor] = useState<string | null>(null);
+  if (modulos.length === 0) return null;
+  return (
+    <Select
+      visibleFrom="sm"
+      w={260}
+      radius="md"
+      searchable
+      clearable
+      placeholder="Buscar módulos…"
+      aria-label="Buscar módulos"
+      nothingFoundMessage="Ningún módulo coincide"
+      data={agruparPorSeccion(modulos).map((s) => ({ group: s.nombre, items: s.modulos.map((m) => ({ value: m.id, label: m.nombre })) }))}
+      value={valor}
+      onChange={(id) => {
+        const m = modulos.find((x) => x.id === id);
+        if (m) onElegir(m);
+        setValor(null);
+      }}
+      leftSection={
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <line x1="21" y1="21" x2="16.6" y2="16.6" />
+        </svg>
+      }
+      classNames={{ input: 'superficie' }}
+    />
+  );
+}
+
+/** Alterna modo claro / oscuro; Mantine guarda la elección en el navegador. */
+function BotonModo() {
+  const { setColorScheme } = useMantineColorScheme();
+  const actual = useComputedColorScheme('light', { getInitialValueInEffect: true });
+  const oscuro = actual === 'dark';
+  return (
+    <ActionIcon
+      variant="default"
+      size={40}
+      radius="md"
+      onClick={() => setColorScheme(oscuro ? 'light' : 'dark')}
+      aria-label={oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+      title={oscuro ? 'Modo claro' : 'Modo oscuro'}
+    >
+      {oscuro ? (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+        </svg>
+      ) : (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+        </svg>
+      )}
+    </ActionIcon>
   );
 }
 

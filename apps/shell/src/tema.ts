@@ -17,7 +17,9 @@ export const PIZARRA: MantineColorsTuple = [
 
 export const tema = createTheme({
   primaryColor: 'pizarra',
-  primaryShade: 9,
+  // En oscuro el botón principal es claro; autoContrast elige el color del texto que se lee.
+  primaryShade: { light: 9, dark: 1 },
+  autoContrast: true,
   colors: { pizarra: PIZARRA },
   black: '#111827',
   fontFamily: "'Inter Variable', Inter, system-ui, sans-serif",

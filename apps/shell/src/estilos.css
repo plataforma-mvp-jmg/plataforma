@@ -72,3 +72,51 @@ body {
     grid-column: span 2;
   }
 }
+
+/* Superficies sólidas (cifras, chips): blancas en claro, pizarra en oscuro. */
+.tarjeta-studio {
+  background: #111827;
+}
+.superficie {
+  background: #ffffff;
+}
+
+/* ---- Modo oscuro (ADR 0026, segunda parte) ---- */
+html:root[data-mantine-color-scheme='dark'] {
+  /* Texto suave y bordes del tema: tonos que mantienen el contraste sobre fondo oscuro. */
+  --mantine-color-pizarra-6: #a3b1c4;
+  --mantine-color-pizarra-2: #334155;
+}
+[data-mantine-color-scheme='dark'] body,
+html[data-mantine-color-scheme='dark'] {
+  background:
+    radial-gradient(1100px 600px at 85% -10%, #1e293b 0%, rgba(30, 41, 59, 0) 60%),
+    radial-gradient(900px 500px at -10% 110%, #172033 0%, rgba(23, 32, 51, 0) 60%),
+    #0b1220;
+  background-attachment: fixed;
+  color: #e9edf2;
+}
+[data-mantine-color-scheme='dark'] .vidrio {
+  background: rgba(17, 24, 39, 0.62);
+  border-color: #334155;
+}
+[data-mantine-color-scheme='dark'] .superficie {
+  background: #1e293b;
+}
+[data-mantine-color-scheme='dark'] .tarjeta-studio {
+  background: #1e293b;
+  border: 1px solid #334155;
+}
+[data-mantine-color-scheme='dark'] .tarjeta-enlace:focus-visible {
+  outline-color: #e9edf2;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-mantine-color-scheme='dark'] .vidrio {
+    background: rgba(17, 24, 39, 0.96);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-mantine-color-scheme='dark'] .vidrio {
+    background: #111827;
+  }
+}

@@ -34,7 +34,7 @@ export function Inicio({ usuario, modulos, creador, onAbrir, onStudio }: Props) 
         ))}
 
         {creador && (
-          <Box className="tarjeta ancho-2" p={28} bg="pizarra.9" c="pizarra.0" style={{ boxShadow: 'var(--mantine-shadow-lg)' }}>
+          <Box className="tarjeta tarjeta-studio ancho-2" p={28} c="pizarra.0" style={{ boxShadow: 'var(--mantine-shadow-lg)' }}>
             <Stack gap="md">
               <Text size="sm" fw={600} c="pizarra.4" lts="0.06em">
                 STUDIO
@@ -83,7 +83,7 @@ function TarjetaModulo({ modulo: m, grande, onAbrir }: { modulo: Modulo; grande:
     >
       <Stack justify="space-between" h="100%" gap="md">
         <Group justify="space-between" align="flex-start" wrap="nowrap">
-          <Box w={44} h={44} bg="white" bd="1px solid pizarra.2" style={{ borderRadius: 14, display: 'grid', placeItems: 'center' }} c="pizarra.7">
+          <Box w={44} h={44} className="superficie" bd="1px solid pizarra.2" style={{ borderRadius: 14, display: 'grid', placeItems: 'center' }} c="pizarra.7">
             <Text fw={800} ff="heading" size="lg" aria-hidden="true">
               {m.nombre.slice(0, 1).toUpperCase()}
             </Text>
@@ -107,7 +107,7 @@ function TarjetaModulo({ modulo: m, grande, onAbrir }: { modulo: Modulo; grande:
 
 function Cifra({ valor, etiqueta }: { valor: number; etiqueta: string }) {
   return (
-    <Box bg="white" bd="1px solid pizarra.2" p="sm" style={{ borderRadius: 16 }}>
+    <Box className="superficie" bd="1px solid pizarra.2" p="sm" style={{ borderRadius: 16 }}>
       <Text ff="heading" fw={800} fz={28} lh={1.1}>
         {valor}
       </Text>
