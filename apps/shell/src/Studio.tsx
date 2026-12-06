@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, Button, Group, Loader, Modal, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useCallback, useEffect, useState } from 'react';
+import { AltaModulo } from './AltaModulo.js';
 import { ErrorApi, NoAutenticadoError, URL_LOGIN, type crearApi, type ModuloStudio } from './api.js';
 import { ETIQUETA_ESTADO, estadoWorkspace, validarPr } from './studio-logica.js';
 
@@ -13,6 +14,7 @@ export function Studio({ api }: { api: Api }) {
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [pr, setPr] = useState<ModuloStudio | null>(null);
+  const [alta, setAlta] = useState(false);
 
   const manejarError = useCallback((err: unknown) => {
     if (err instanceof NoAutenticadoError) window.location.assign(URL_LOGIN);
@@ -58,14 +60,22 @@ export function Studio({ api }: { api: Api }) {
   if (!datos && !error) return <Loader m="xl" />;
 
   return (
-    <Stack p="lg" gap="md" maw={1000}>
-      <div>
-        <Title order={3}>Studio</Title>
-        <Text c="dimmed" size="sm">
-          Trabajá en tus módulos con la IA. Cada módulo tiene su espacio de trabajo; los cambios van a la rama{' '}
-          <Text span ff="monospace">{datos?.rama ?? 'ws/…'}</Text> y Sistemas los revisa antes de publicarlos.
-        </Text>
-      </div>
+    <Stack p={{ base: 'md', sm: 'xl' }} gap="lg" maw={1200}>
+      <Group justify="space-between" align="flex-end" gap="md">
+        <div style={{ flex: '1 1 420px' }}>
+          <Title order={1} fz={34} lts="-0.02em">
+            Studio
+          </Title>
+          <Text c="pizarra.6" mt={6}>
+            Trabajá en tus módulos con la IA. Cada módulo tiene su espacio de trabajo; los cambios van a la rama{' '}
+            <Text span ff="monospace">{datos?.rama ?? 'ws/…'}</Text> y Sistemas los revisa antes de publicarlos.
+          </Text>
+        </div>
+        <Button size="md" onClick={() => setAlta(true)}>
+          Nuevo módulo
+        </Button>
+      </Group>
+      {alta && <AltaModulo api={api} onCerrar={() => setAlta(false)} />}
 
       {error && (
         <Alert color="red" withCloseButton onClose={() => setError(null)}>
@@ -74,11 +84,14 @@ export function Studio({ api }: { api: Api }) {
       )}
 
       {datos && datos.modulos.length === 0 && (
-        <Text c="dimmed">No tenés módulos para trabajar en el Studio. Pedile a Sistemas un rol en el módulo que querés mejorar.</Text>
+        <Text c="pizarra.6">
+          Todavía no tenés módulos para trabajar. Pedí uno nuevo con <b>Nuevo módulo</b>, o pedile a Sistemas un rol en el módulo que querés mejorar.
+        </Text>
       )}
 
       {datos && datos.modulos.length > 0 && (
-        <Table verticalSpacing="sm" highlightOnHover>
+        <Table.ScrollContainer minWidth={720} className="tarjeta vidrio" p="xs">
+        <Table verticalSpacing="md" horizontalSpacing="md" highlightOnHover highlightOnHoverColor="rgba(255, 255, 255, 0.75)" borderColor="pizarra.2">
           <Table.Thead>
             <Table.Tr>
               <Table.Th>Módulo</Table.Th>
@@ -98,7 +111,7 @@ export function Studio({ api }: { api: Api }) {
                     <Text size="xs" c="dimmed" ff="monospace">{m.repo}</Text>
                   </Table.Td>
                   <Table.Td>
-                    <Badge variant="light" color={m.riesgo === 'alto' ? 'red' : m.riesgo === 'medio' ? 'orange' : 'blue'}>
+                    <Badge variant="light" tt="none" radius="xl" color={m.riesgo === 'alto' ? 'red' : m.riesgo === 'medio' ? 'orange' : 'pizarra'}>
                       {m.riesgo}
                     </Badge>
                   </Table.Td>
@@ -107,19 +120,19 @@ export function Studio({ api }: { api: Api }) {
                   </Table.Td>
                   <Table.Td>
                     <Group gap="xs" justify="flex-end">
-                      <Button size="xs" loading={ocupado === m.id} onClick={() => void abrirEditor(m)}>
-                        Abrir editor
-                      </Button>
                       {estado === 'funcionando' && (
-                        <Button size="xs" variant="default" disabled={ocupado === m.id} onClick={() => void detener(m)}>
+                        <Button size="sm" variant="default" disabled={ocupado === m.id} onClick={() => void detener(m)}>
                           Detener
                         </Button>
                       )}
                       {estado !== 'sin-workspace' && (
-                        <Button size="xs" variant="light" onClick={() => setPr(m)}>
+                        <Button size="sm" variant="default" fw={600} onClick={() => setPr(m)}>
                           Abrir PR
                         </Button>
                       )}
+                      <Button size="sm" loading={ocupado === m.id} onClick={() => void abrirEditor(m)}>
+                        Abrir editor
+                      </Button>
                     </Group>
                   </Table.Td>
                 </Table.Tr>
@@ -127,6 +140,7 @@ export function Studio({ api }: { api: Api }) {
             })}
           </Table.Tbody>
         </Table>
+        </Table.ScrollContainer>
       )}
 
       {pr && datos && <FormularioPr api={api} modulo={pr} rama={datos.rama} onCerrar={() => setPr(null)} />}

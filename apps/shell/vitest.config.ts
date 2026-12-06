@@ -6,7 +6,7 @@ export default defineConfig({
     include: ['test/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/menu.ts', 'src/api.ts'],
+      include: ['src/menu.ts', 'src/api.ts', 'src/inicio-logica.ts', 'src/alta-logica.ts'],
       thresholds: { lines: 80, functions: 80, branches: 70, statements: 80 },
     },
   },
