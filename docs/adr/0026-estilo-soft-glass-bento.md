@@ -30,8 +30,18 @@ y el responsable eligió **Soft Glass Bento** con la paleta `#F4F6F9 · #FFFFFF 
 - El estado del módulo en el menú se marca con un punto de color **y** una etiqueta accesible (no
   depende solo del color). Contraste de textos ≥ 4.5:1.
 
+## Modo oscuro y buscador (2026-12-06, segunda parte)
+
+- **Modo oscuro** con el botón del encabezado. La primera vez sigue al sistema operativo; después, la
+  elección queda en el navegador. En oscuro: fondo `#0B1220`, vidrio `rgba(17,24,39,.62)`, superficies
+  `#1E293B`, texto suave `#A3B1C4` y bordes `#334155` (se redefinen las variables `pizarra-6` y
+  `pizarra-2` del tema, así todos los componentes que las usan se adaptan). Botón principal claro con
+  `autoContrast`.
+- No se usa el script de Mantine que evita el destello al cargar: la CSP no permite scripts en línea.
+  Puede verse un instante en claro antes de pasar a oscuro.
+- **Buscador** de módulos en el encabezado (pantallas medianas y grandes): agrupa por sección y abre
+  el módulo elegido.
+
 ## Pendiente
 
-- Modo oscuro (hoy `forceColorScheme="light"`).
 - Aplicar el tema a la plantilla de módulos, para que los módulos dentro del Shell se vean iguales.
-- Buscador de módulos en el encabezado.

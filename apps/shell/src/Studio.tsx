@@ -1,5 +1,6 @@
 import { Alert, Anchor, Badge, Button, Group, Loader, Modal, SegmentedControl, Stack, Table, Text, Textarea, TextInput, Title } from '@mantine/core';
 import { useCallback, useEffect, useState } from 'react';
+import { AltaModulo } from './AltaModulo.js';
 import { ErrorApi, NoAutenticadoError, URL_LOGIN, type crearApi, type ModuloStudio } from './api.js';
 import { ETIQUETA_ESTADO, estadoWorkspace, validarPr } from './studio-logica.js';
 
@@ -13,6 +14,7 @@ export function Studio({ api }: { api: Api }) {
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [pr, setPr] = useState<ModuloStudio | null>(null);
+  const [alta, setAlta] = useState(false);
 
   const manejarError = useCallback((err: unknown) => {
     if (err instanceof NoAutenticadoError) window.location.assign(URL_LOGIN);
@@ -59,15 +61,21 @@ export function Studio({ api }: { api: Api }) {
 
   return (
     <Stack p={{ base: 'md', sm: 'xl' }} gap="lg" maw={1200}>
-      <div>
-        <Title order={1} fz={34} lts="-0.02em">
-          Studio
-        </Title>
-        <Text c="pizarra.6" mt={6}>
-          Trabajá en tus módulos con la IA. Cada módulo tiene su espacio de trabajo; los cambios van a la rama{' '}
-          <Text span ff="monospace">{datos?.rama ?? 'ws/…'}</Text> y Sistemas los revisa antes de publicarlos.
-        </Text>
-      </div>
+      <Group justify="space-between" align="flex-end" gap="md">
+        <div style={{ flex: '1 1 420px' }}>
+          <Title order={1} fz={34} lts="-0.02em">
+            Studio
+          </Title>
+          <Text c="pizarra.6" mt={6}>
+            Trabajá en tus módulos con la IA. Cada módulo tiene su espacio de trabajo; los cambios van a la rama{' '}
+            <Text span ff="monospace">{datos?.rama ?? 'ws/…'}</Text> y Sistemas los revisa antes de publicarlos.
+          </Text>
+        </div>
+        <Button size="md" onClick={() => setAlta(true)}>
+          Nuevo módulo
+        </Button>
+      </Group>
+      {alta && <AltaModulo api={api} onCerrar={() => setAlta(false)} />}
 
       {error && (
         <Alert color="red" withCloseButton onClose={() => setError(null)}>
@@ -76,7 +84,9 @@ export function Studio({ api }: { api: Api }) {
       )}
 
       {datos && datos.modulos.length === 0 && (
-        <Text c="dimmed">No tenés módulos para trabajar en el Studio. Pedile a Sistemas un rol en el módulo que querés mejorar.</Text>
+        <Text c="pizarra.6">
+          Todavía no tenés módulos para trabajar. Pedí uno nuevo con <b>Nuevo módulo</b>, o pedile a Sistemas un rol en el módulo que querés mejorar.
+        </Text>
       )}
 
       {datos && datos.modulos.length > 0 && (
