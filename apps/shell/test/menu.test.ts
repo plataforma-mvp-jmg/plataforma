@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { crearApi, NoAutenticadoError } from '../src/api.js';
+import { crearApi, NoAutenticadoError, type Modulo } from '../src/api.js';
 import { agruparPorSeccion, iniciales, moduloSeleccionado } from '../src/menu.js';
 
-const m = (id: string, seccion: string) => ({ id, nombre: id.toUpperCase(), seccion, url: `/m/${id}/` });
+const m = (id: string, seccion: string): Modulo => ({
+  id,
+  nombre: id.toUpperCase(),
+  seccion,
+  url: `/m/${id}/`,
+  area: 'Sistemas',
+  estado: 'produccion',
+  riesgo: 'bajo',
+});
 
 describe('menú', () => {
   it('agrupa por sección conservando el orden', () => {

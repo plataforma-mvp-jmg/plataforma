@@ -7,11 +7,16 @@ export interface Usuario {
   roles?: { plataforma: string[] };
 }
 
+export type EstadoModulo = 'propuesto' | 'en_desarrollo' | 'staging' | 'produccion' | 'deprecado' | 'retirado';
+
 export interface Modulo {
   id: string;
   nombre: string;
   seccion: string;
   url: string;
+  area: string;
+  estado: EstadoModulo;
+  riesgo: 'bajo' | 'medio' | 'alto';
 }
 
 /** Módulo que la persona puede trabajar en el Studio (ADR 0024). */

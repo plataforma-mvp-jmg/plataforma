@@ -38,7 +38,7 @@ describe('menuDelUsuario', () => {
   it('filtra por montado, no retirado y con roles; ordena por sección y orden', () => {
     const menu = menuDelUsuario(registry, montados, { zeta: ['lector'], alfa: ['operador'], viejo: ['x'], 'sin-montar': ['x'], sis: [] });
     expect(menu.map((m) => m.id)).toEqual(['alfa', 'zeta']);
-    expect(menu[0]).toEqual({ id: 'alfa', nombre: 'Nombre alfa', seccion: 'Comercial', url: '/m/alfa/' });
+    expect(menu[0]).toEqual({ id: 'alfa', nombre: 'Nombre alfa', seccion: 'Comercial', url: '/m/alfa/', area: 'x', estado: 'en_desarrollo', riesgo: 'bajo' });
   });
 });
 
@@ -84,7 +84,9 @@ describe('rutas del Shell', () => {
     await crear(dirShell);
     expect((await app.inject({ method: 'GET', url: '/api/v1/shell/modulos' })).statusCode).toBe(401);
     const res = await app.inject({ method: 'GET', url: '/api/v1/shell/modulos', cookies: { plat_sesion: await sesion() } });
-    expect(res.json()).toEqual({ modulos: [{ id: 'alfa', nombre: 'Nombre alfa', seccion: 'Comercial', url: '/m/alfa/' }] });
+    expect(res.json()).toEqual({
+      modulos: [{ id: 'alfa', nombre: 'Nombre alfa', seccion: 'Comercial', url: '/m/alfa/', area: 'x', estado: 'en_desarrollo', riesgo: 'bajo' }],
+    });
   });
 
   it('/ sin sesión redirige al login; con sesión sirve el Shell con CSP', async () => {

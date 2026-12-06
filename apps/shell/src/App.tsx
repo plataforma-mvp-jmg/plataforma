@@ -1,8 +1,10 @@
-import { AppShell, Avatar, Burger, Button, Center, Group, Loader, NavLink, ScrollArea, Stack, Text, Title } from '@mantine/core';
+import { AppShell, Avatar, Burger, Button, Center, Group, Loader, NavLink, ScrollArea, Stack, Text, UnstyledButton } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import { useCallback, useEffect, useState } from 'react';
 import { crearApi, NoAutenticadoError, URL_LOGIN, type Modulo, type Usuario } from './api.js';
 import { agruparPorSeccion, iniciales, moduloSeleccionado } from './menu.js';
+import { Inicio } from './Inicio.js';
+import { PRESENTACION_ESTADO } from './inicio-logica.js';
 import { Studio } from './Studio.js';
 import { esCreador } from './studio-logica.js';
 
@@ -85,53 +87,86 @@ export function App() {
 
   const { usuario, modulos } = estado;
   return (
-    <AppShell header={{ height: 56 }} navbar={{ width: 260, breakpoint: 'sm', collapsed: { mobile: !abierto } }} padding={0}>
+    <AppShell
+      header={{ height: 64 }}
+      navbar={{ width: 260, breakpoint: 'sm', collapsed: { mobile: !abierto } }}
+      padding={0}
+      classNames={{ header: 'vidrio', navbar: 'vidrio' }}
+      styles={{ header: { borderTop: 0, borderLeft: 0, borderRight: 0 }, navbar: { borderTop: 0, borderLeft: 0, borderBottom: 0 } }}
+    >
       <AppShell.Header>
-        <Group h="100%" px="md" justify="space-between">
-          <Group>
+        <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap">
             <Burger opened={abierto} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menú" />
-            <Title order={4} style={{ cursor: 'pointer' }} onClick={() => abrir(null)}>
-              Plataforma
-            </Title>
-            {actual && <Text c="dimmed">/ {actual.nombre}</Text>}
-            {studio && <Text c="dimmed">/ Studio</Text>}
+            <UnstyledButton onClick={() => abrir(null)} aria-label="Ir al inicio">
+              <Group gap={10} wrap="nowrap">
+                <Logo />
+                <Text ff="heading" fw={800} fz={17}>
+                  Plataforma
+                </Text>
+              </Group>
+            </UnstyledButton>
+            {actual && (
+              <Text c="pizarra.6" visibleFrom="xs">
+                / {actual.nombre}
+              </Text>
+            )}
+            {studio && (
+              <Text c="pizarra.6" visibleFrom="xs">
+                / Studio
+              </Text>
+            )}
           </Group>
-          <Group>
-            <Avatar radius="xl" size="sm" color="blue">
+          <Group gap={10} wrap="nowrap" bg="white" bd="1px solid pizarra.2" p={4} pr={6} style={{ borderRadius: 14 }}>
+            <Avatar radius="md" size={32} color="pizarra.7" variant="filled">
               {iniciales(usuario.nombre, usuario.email)}
             </Avatar>
-            <Text size="sm" visibleFrom="sm">
+            <Text size="sm" fw={600} visibleFrom="sm">
               {usuario.nombre ?? usuario.email}
             </Text>
-            <Button variant="subtle" size="xs" onClick={() => void salir()}>
+            <Button variant="subtle" color="pizarra.7" size="xs" onClick={() => void salir()}>
               Cerrar sesión
             </Button>
           </Group>
         </Group>
       </AppShell.Header>
 
-      <AppShell.Navbar p="xs">
+      <AppShell.Navbar p="sm">
         <ScrollArea>
-          {esCreador(usuario) && (
-            <Stack gap={2} mb="sm">
-              <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm">
-                Desarrollo
-              </Text>
-              <NavLink label="Studio" description="Trabajá en tus módulos con IA" active={studio} onClick={abrirStudio} />
-            </Stack>
-          )}
+          <Stack gap={2} mb="sm">
+            <NavLink label="Inicio" active={!actual && !studio} onClick={() => abrir(null)} fw={500} style={{ borderRadius: 12 }} />
+            {esCreador(usuario) && (
+              <NavLink label="Studio" description="Trabajá en tus módulos con IA" active={studio} onClick={abrirStudio} fw={500} style={{ borderRadius: 12 }} />
+            )}
+          </Stack>
           {agruparPorSeccion(modulos).map((s) => (
             <Stack key={s.nombre} gap={2} mb="sm">
-              <Text size="xs" fw={700} c="dimmed" tt="uppercase" px="sm">
+              <Text size="xs" fw={600} c="pizarra.6" tt="uppercase" lts="0.08em" px="sm" pt="sm" pb={4}>
                 {s.nombre}
               </Text>
               {s.modulos.map((m) => (
-                <NavLink key={m.id} label={m.nombre} active={actual?.id === m.id} onClick={() => abrir(m)} />
+                <NavLink
+                  key={m.id}
+                  label={m.nombre}
+                  active={actual?.id === m.id}
+                  onClick={() => abrir(m)}
+                  fw={500}
+                  style={{ borderRadius: 12 }}
+                  rightSection={
+                    <span
+                      className="punto"
+                      role="img"
+                      aria-label={PRESENTACION_ESTADO[m.estado].etiqueta}
+                      title={PRESENTACION_ESTADO[m.estado].etiqueta}
+                      style={{ background: PRESENTACION_ESTADO[m.estado].punto }}
+                    />
+                  }
+                />
               ))}
             </Stack>
           ))}
           {modulos.length === 0 && (
-            <Text size="sm" c="dimmed" p="sm">
+            <Text size="sm" c="pizarra.6" p="sm">
               Todavía no tenés módulos asignados.
             </Text>
           )}
@@ -140,7 +175,7 @@ export function App() {
 
       <AppShell.Main style={{ height: '100vh' }}>
         {studio && esCreador(usuario) ? (
-          <ScrollArea h="calc(100vh - 56px)">
+          <ScrollArea h="calc(100vh - 64px)">
             <Studio api={api} />
           </ScrollArea>
         ) : actual ? (
@@ -148,21 +183,27 @@ export function App() {
             key={actual.id}
             title={actual.nombre}
             src={actual.url}
-            style={{ border: 0, width: '100%', height: 'calc(100vh - 56px)', display: 'block' }}
+            style={{ border: 0, width: '100%', height: 'calc(100vh - 64px)', display: 'block', background: '#FFFFFF' }}
           />
         ) : (
-          <Center h="calc(100vh - 56px)">
-            <Stack align="center" gap="xs">
-              <Title order={3}>Hola, {usuario.nombre ?? usuario.email}</Title>
-              <Text c="dimmed">
-                {modulos.length > 0
-                  ? 'Elegí un módulo del menú para empezar.'
-                  : 'Pedile a tu Product Owner o a Sistemas acceso a los módulos que necesitás.'}
-              </Text>
-            </Stack>
-          </Center>
+          <ScrollArea h="calc(100vh - 64px)">
+            <Inicio usuario={usuario} modulos={modulos} creador={esCreador(usuario)} onAbrir={abrir} onStudio={abrirStudio} />
+          </ScrollArea>
         )}
       </AppShell.Main>
     </AppShell>
+  );
+}
+
+function Logo() {
+  return (
+    <Center w={34} h={34} bg="pizarra.9" style={{ borderRadius: 10 }}>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4F6F9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="2" />
+        <rect x="14" y="3" width="7" height="7" rx="2" />
+        <rect x="3" y="14" width="7" height="7" rx="2" />
+        <rect x="14" y="14" width="7" height="7" rx="2" />
+      </svg>
+    </Center>
   );
 }

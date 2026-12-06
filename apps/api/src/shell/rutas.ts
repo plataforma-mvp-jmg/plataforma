@@ -14,6 +14,10 @@ export interface EntradaMenu {
   nombre: string;
   seccion: string;
   url: string;
+  /** Datos del registry para las tarjetas del inicio (no sensibles: el usuario ya tiene rol en el módulo). */
+  area: string;
+  estado: ModuloRegistry['estado'];
+  riesgo: ModuloRegistry['riesgo'];
 }
 
 /** Módulos visibles para el usuario: montados, no retirados y con algún rol suyo. Orden: sección, orden, nombre. */
@@ -21,7 +25,7 @@ export function menuDelUsuario(registry: ModuloRegistry[], montados: MapaModulos
   return registry
     .filter((m) => montados.has(m.id) && m.estado !== 'retirado' && (rolesPorModulo[m.id]?.length ?? 0) > 0)
     .sort((a, b) => a.menu.seccion.localeCompare(b.menu.seccion, 'es') || a.menu.orden - b.menu.orden || a.nombre.localeCompare(b.nombre, 'es'))
-    .map((m) => ({ id: m.id, nombre: m.nombre, seccion: m.menu.seccion, url: `/m/${m.id}/` }));
+    .map((m) => ({ id: m.id, nombre: m.nombre, seccion: m.menu.seccion, url: `/m/${m.id}/`, area: m.area, estado: m.estado, riesgo: m.riesgo }));
 }
 
 // CSP del Shell: todo del mismo origen; iframes solo propios; nadie puede embeber la plataforma.
