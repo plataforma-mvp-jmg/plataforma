@@ -86,7 +86,7 @@ export function AltaModulo({ api, onCerrar }: { api: Api; onCerrar: () => void }
         </Text>
 
         <SimpleGrid cols={{ base: 1, sm: 2 }}>
-          <TextInput label="Nombre" placeholder="Ej.: Solicitudes internas" value={p.nombre} onChange={(e) => cambiar('nombre', e.currentTarget.value)} maxLength={60} required />
+          <TextInput label="Nombre" description="Cómo aparece en el menú" placeholder="Ej.: Solicitudes internas" value={p.nombre} onChange={(e) => cambiar('nombre', e.currentTarget.value)} maxLength={60} required />
           <TextInput
             label="Identificador"
             description="Se usa en la dirección y en el repositorio"
@@ -96,7 +96,7 @@ export function AltaModulo({ api, onCerrar }: { api: Api; onCerrar: () => void }
               cambiar('id', e.currentTarget.value.toLowerCase());
             }}
             maxLength={41}
-            ff="monospace"
+            styles={{ input: { fontFamily: 'ui-monospace, Consolas, monospace' } }}
             required
           />
         </SimpleGrid>
