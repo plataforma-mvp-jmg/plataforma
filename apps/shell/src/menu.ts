@@ -26,6 +26,13 @@ export function moduloSeleccionado(search: string, modulos: Modulo[]): Modulo | 
   return modulos.find((m) => m.id === id) ?? null;
 }
 
+/** URL del módulo con el tema del Shell (?tema=claro|oscuro), conservando lo que ya traiga. */
+export function urlConTema(url: string, esquema: 'light' | 'dark'): string {
+  const u = new URL(url, 'http://plataforma.invalid');
+  u.searchParams.set('tema', esquema === 'dark' ? 'oscuro' : 'claro');
+  return `${u.pathname}${u.search}${u.hash}`;
+}
+
 /** Iniciales para el avatar del usuario. */
 export function iniciales(nombre: string | null, email: string | null): string {
   const base = (nombre ?? email ?? '?').trim();

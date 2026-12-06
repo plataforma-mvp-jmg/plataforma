@@ -13,7 +13,8 @@ const raiz = document.getElementById('root');
 if (raiz) {
   createRoot(raiz).render(
     <StrictMode>
-      <MantineProvider theme={tema} forceColorScheme="light">
+      {/* El modo elegido se guarda en el navegador (localStorage); la primera vez sigue al sistema. */}
+      <MantineProvider theme={tema} defaultColorScheme="auto">
         <App />
       </MantineProvider>
     </StrictMode>,
