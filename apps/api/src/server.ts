@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PERMISOS_TOKEN_WORKSPACE } from '@plataforma/contracts';
-import { crearEmisorTokensRepo } from '@plataforma/github';
+import { crearClienteGitHub, crearEmisorTokensRepo } from '@plataforma/github';
 import { dockerCli, GestorWorkspaces } from '@plataforma/workspaces';
 import type { FastifyBaseLogger } from 'fastify';
 // Punto de entrada: carga configuración, arranca y apaga ordenadamente (E9).
@@ -63,7 +63,22 @@ const studio =
     ? { gestor, registry: registryVivo, entradaUrl: config.WORKSPACE_ENTRADA_URL, entradaSecreto: config.WORKSPACE_ENTRADA_SECRETO }
     : undefined;
 
-const app = construirApp({ config, emisor, roles, modulos, shell, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}) });
+// ADR 0028: alta de módulos. Token de la App del workspace acotado al repo `plataforma`, con contents y
+// pull_requests (rama alta/<id> y su PR). Se emite uno nuevo en cada llamada a GitHub.
+const altas =
+  config.WORKSPACE_APP_KEY_PATH && config.WORKSPACE_APP_CLIENT_ID
+    ? (() => {
+        const emitir = crearEmisorTokensRepo({
+          clientId: config.WORKSPACE_APP_CLIENT_ID,
+          clavePrivada: readFileSync(config.WORKSPACE_APP_KEY_PATH, 'utf8'),
+          org: config.GITHUB_ORG,
+          permisos: { contents: 'write', pull_requests: 'write' },
+        });
+        return { registry: registryVivo, gh: crearClienteGitHub({ token: async () => (await emitir('plataforma')).token }) };
+      })()
+    : undefined;
+
+const app = construirApp({ config, emisor, roles, modulos, shell, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}), ...(altas ? { altas } : {}) });
 
 // Los tokens de los workspaces duran 1 hora: se renuevan cada 45 minutos (ADR 0023).
 if (gestor) {
