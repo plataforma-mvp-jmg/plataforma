@@ -1,0 +1,62 @@
+# Vigila que los deployers de la PC sigan vivos (ADR 0029). Cada deployer deja la hora en la variable
+# DEPLOYER_LATIDO_<ENTORNO> cada 5 minutos. Si alguna tiene más de 20 minutos, abre (una sola vez) un
+# issue de alerta; cuando vuelve a latir, lo cierra. GitHub avisa por mail a quien mira el repo.
+name: vigilar-deployers
+
+on:
+  schedule:
+    - cron: '7,37 * * * *' # cada 30 minutos
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  vigilar:
+    name: latido de los deployers
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Revisar latidos
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          LATIDO_STAGING: ${{ vars.DEPLOYER_LATIDO_STAGING }}
+          LATIDO_PRODUCTION: ${{ vars.DEPLOYER_LATIDO_PRODUCTION }}
+          LIMITE_MIN: '20'
+        run: |
+          set -euo pipefail
+          ahora=$(date -u +%s)
+          for entorno in staging production; do
+            var="LATIDO_${entorno^^}"
+            valor="${!var:-}"
+            titulo="[alerta] el deployer de ${entorno} no reporta"
+            abierto=$(gh issue list -R "$REPO" --state open --search "\"$titulo\" in:title" --json number,title \
+              --jq "map(select(.title == \"$titulo\")) | .[0].number // empty")
+            if [ -z "$valor" ]; then
+              echo "::notice::${entorno}: todavía no hay latido (falta el permiso Variables en la App o el deployer nuevo)"
+              continue
+            fi
+            edad=$(( (ahora - $(date -u -d "$valor" +%s)) / 60 ))
+            if [ "$edad" -gt "$LIMITE_MIN" ]; then
+              echo "::warning::${entorno}: último latido hace ${edad} min (${valor})"
+              if [ -z "$abierto" ]; then
+                gh issue create -R "$REPO" --title "$titulo" --body "$(printf '%s\n' \
+                  "El deployer de **${entorno}** no reporta desde ${valor} (hace ${edad} minutos)." \
+                  "" \
+                  "Mientras tanto no se despliega nada en ${entorno} y no se vigilan sus módulos." \
+                  "" \
+                  "- Revisar en la PC de la plataforma: Docker Desktop abierto, sesión iniciada y la tarea programada \"Plataforma MVP - deployer ${entorno}\"." \
+                  "- Reiniciar: \`infra/local/instalar-deployers.ps1 -Reiniciar\`." \
+                  "- Logs: \`infra/local/estado/logs/\`." \
+                  "" \
+                  "Este issue se cierra solo cuando el deployer vuelve a reportar.")"
+              fi
+            else
+              echo "${entorno}: último latido hace ${edad} min"
+              if [ -n "$abierto" ]; then
+                gh issue comment "$abierto" -R "$REPO" --body "El deployer de ${entorno} volvió a reportar (${valor})."
+                gh issue close "$abierto" -R "$REPO" --reason completed
+              fi
+            fi
+          done
