@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { crearApi, NoAutenticadoError } from '../src/api.js';
-import { agruparPorSeccion, iniciales, moduloSeleccionado } from '../src/menu.js';
+import { crearApi, NoAutenticadoError, type Modulo } from '../src/api.js';
+import { agruparPorSeccion, iniciales, moduloSeleccionado, urlConTema } from '../src/menu.js';
 
-const m = (id: string, seccion: string) => ({ id, nombre: id.toUpperCase(), seccion, url: `/m/${id}/` });
+const m = (id: string, seccion: string): Modulo => ({
+  id,
+  nombre: id.toUpperCase(),
+  seccion,
+  url: `/m/${id}/`,
+  area: 'Sistemas',
+  estado: 'produccion',
+  riesgo: 'bajo',
+});
 
 describe('menú', () => {
   it('agrupa por sección conservando el orden', () => {
@@ -51,5 +59,13 @@ describe('api del Shell', () => {
     const f = vi.fn(async () => new Response(null, { status: 204 }));
     await crearApi(f).cerrarSesion();
     expect(f).toHaveBeenCalledWith('/auth/logout', { method: 'POST', credentials: 'same-origin' });
+  });
+});
+
+describe('tema de los modulos', () => {
+  it('agrega ?tema= y conserva la ruta y otros parametros', () => {
+    expect(urlConTema('/m/notas/', 'dark')).toBe('/m/notas/?tema=oscuro');
+    expect(urlConTema('/m/notas/?x=1', 'light')).toBe('/m/notas/?x=1&tema=claro');
+    expect(urlConTema('/m/notas/?tema=oscuro', 'light')).toBe('/m/notas/?tema=claro');
   });
 });

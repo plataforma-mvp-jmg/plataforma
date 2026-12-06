@@ -42,6 +42,9 @@ foreach ($entorno in 'staging', 'production') {
     -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runner`" -Entorno $entorno" `
     -WorkingDirectory $PSScriptRoot
   $disparador = New-ScheduledTaskTrigger -AtLogOn -User $usuario
+  # ADR 0029: ademas, cada 5 minutos se intenta arrancar. Con IgnoreNew, si ya corre no pasa nada; si la
+  # tarea termino (por ejemplo, se corto el powershell), vuelve sola sin esperar al proximo inicio de sesion.
+  $disparador.Repetition = (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5)).Repetition
   # Sin limite de tiempo (por defecto Windows corta a las 72 h), una sola instancia y reinicio si la tarea falla.
   $ajustes = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -StartWhenAvailable `
