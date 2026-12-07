@@ -7,7 +7,7 @@ duenos:
   product_owner: jmgarciarivoiro-po
   responsable_tecnico: jmgarciarivoiro-tita
 repo: modulo-notas-piloto
-plantilla: plantilla-modulo@0.8.0
+plantilla: plantilla-modulo@0.8.1
 estado: staging
 riesgo: medio
 criticidad: baja
