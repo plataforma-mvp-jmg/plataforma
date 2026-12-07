@@ -8,12 +8,13 @@ import type { FastifyBaseLogger } from 'fastify';
 import { construirApp } from './app.js';
 import { crearEmisorJwt } from './auth/emisor.js';
 import { crearProveedorOidc } from './auth/oidc.js';
-import { ProveedorRolesYaml } from './auth/roles.js';
+import { ProveedorRolesConRegistry, ProveedorRolesYaml } from './auth/roles.js';
 import { AlmacenSesionesMemoria } from './auth/sesiones.js';
 import { authHabilitada, cargarConfig } from './config.js';
 import { ModulosDesplegados } from './gateway/despliegues.js';
 import { parsearModulos } from './gateway/modulos.js';
 import { cargarRegistry } from './registry/registry.js';
+import { crearRegistryRemoto } from './registry/remoto.js';
 
 const config = cargarConfig();
 const auth =
@@ -34,15 +35,44 @@ const emisor = await crearEmisorJwt({
   jwkPrivada: config.PLATFORM_JWT_PRIVATE_JWK,
   jwkPublicaAnterior: config.PLATFORM_JWT_PUBLIC_JWK_ANTERIOR,
 });
-const roles = (log: FastifyBaseLogger) => new ProveedorRolesYaml(resolve(config.ROLES_YAML_PATH), log);
 const fijos = parsearModulos(config.GATEWAY_MODULOS);
 const modulos = config.GATEWAY_MAPA_PATH ? new ModulosDesplegados(fijos, resolve(config.GATEWAY_MAPA_PATH)) : fijos;
 const registry = cargarRegistry(resolve(config.REGISTRY_DIR));
 const shell = { registry, dir: resolve(config.SHELL_DIR) };
 
+// ADR 0030: el registry vivo se lee de `main` en GitHub (lo aprobado por Sistemas), con el local de
+// respaldo. Token de la App del workspace acotado a `plataforma`, solo lectura.
+// Los avisos se guardan hasta que existe el logger de la app.
+let logApp: FastifyBaseLogger | null = null;
+const logDiferido = {
+  info: (o: object, m: string) => logApp?.info(o, m),
+  warn: (o: object, m: string) => logApp?.warn(o, m),
+};
+const registryLocal = () => cargarRegistry(resolve(config.REGISTRY_DIR));
+const remoto =
+  config.WORKSPACE_APP_KEY_PATH && config.WORKSPACE_APP_CLIENT_ID
+    ? (() => {
+        const emitir = crearEmisorTokensRepo({
+          clientId: config.WORKSPACE_APP_CLIENT_ID,
+          clavePrivada: readFileSync(config.WORKSPACE_APP_KEY_PATH, 'utf8'),
+          org: config.GITHUB_ORG,
+          permisos: { contents: 'read' },
+        });
+        return crearRegistryRemoto({
+          gh: crearClienteGitHub({ token: async () => (await emitir('plataforma')).token }),
+          org: config.GITHUB_ORG,
+          local: registryLocal,
+          log: logDiferido,
+        });
+      })()
+    : undefined;
+
 // I5-3b (ADR 0023/0024): gestor de workspaces, si están la clave de la App y el secreto de la entrada.
 // El registry se relee en cada uso: un módulo retirado deja de ser editable sin reiniciar.
-const registryVivo = () => cargarRegistry(resolve(config.REGISTRY_DIR));
+const registryVivo = () => (remoto ? remoto.actual() : registryLocal());
+
+// ADR 0030: quien es responsable técnico de un módulo en el registry lo trabaja en el Studio sin tocar roles.
+const roles = (log: FastifyBaseLogger) => new ProveedorRolesConRegistry(new ProveedorRolesYaml(resolve(config.ROLES_YAML_PATH), log), registryVivo);
 const gestor =
   config.WORKSPACE_APP_KEY_PATH && config.WORKSPACE_APP_CLIENT_ID && config.WORKSPACE_ENTRADA_SECRETO
     ? new GestorWorkspaces({
@@ -79,6 +109,15 @@ const altas =
     : undefined;
 
 const app = construirApp({ config, emisor, roles, modulos, shell, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}), ...(altas ? { altas } : {}) });
+logApp = app.log;
+if (remoto) {
+  try {
+    await remoto.sincronizar();
+  } catch (err) {
+    app.log.warn({ err: err instanceof Error ? err.message : 'error' }, 'registry de GitHub no disponible al arrancar: se usa el local');
+  }
+  remoto.iniciar(2 * 60_000);
+}
 
 // Los tokens de los workspaces duran 1 hora: se renuevan cada 45 minutos (ADR 0023).
 if (gestor) {

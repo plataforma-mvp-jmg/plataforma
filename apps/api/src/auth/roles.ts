@@ -16,6 +16,11 @@ export interface RolesUsuario {
   empresas: string[];
   /** Usuario de GitHub asociado (I5-3a): con esa cuenta abre PRs desde la plataforma. */
   github?: string;
+  /**
+   * ADR 0030: módulos donde la persona es responsable técnico según el registry (aprobado por Sistemas).
+   * Da acceso de desarrollo en el Studio (workspace y PR), NO roles sobre los datos del módulo.
+   */
+  desarrollo?: string[];
 }
 
 export const SIN_ROLES: RolesUsuario = Object.freeze({ plataforma: [], modulos: {}, empresas: [] });
@@ -141,5 +146,36 @@ export class ProveedorRolesYaml implements ProveedorRoles {
     } catch {
       return null;
     }
+  }
+}
+
+/** Lo que el acceso de desarrollo necesita saber de cada módulo del registry. */
+export interface ModuloConResponsable {
+  id: string;
+  estado: string;
+  duenos?: { responsable_tecnico?: string };
+}
+
+/**
+ * ADR 0030: suma el acceso de desarrollo que surge del registry a los roles del proveedor.
+ * Una persona con rol `creador` y cuenta de GitHub asociada puede trabajar en el Studio los módulos
+ * donde figura como responsable técnico. El registry solo cambia por PR aprobado por Sistemas, así
+ * que el alta aprobada ya es la autorización: no hace falta tocar el archivo de roles. Los roles
+ * sobre los datos del módulo (lector, operador...) siguen asignándose aparte (segregación de funciones).
+ */
+export class ProveedorRolesConRegistry implements ProveedorRoles {
+  constructor(
+    private readonly base: ProveedorRoles,
+    private readonly registry: () => readonly ModuloConResponsable[],
+  ) {}
+
+  async obtenerRoles(usuario: UsuarioSesion): Promise<RolesUsuario> {
+    const r = await this.base.obtenerRoles(usuario);
+    if (!r.github || !r.plataforma.includes('creador')) return r;
+    const github = r.github.toLowerCase();
+    const ids = this.registry()
+      .filter((m) => m.estado !== 'retirado' && m.duenos?.responsable_tecnico?.toLowerCase() === github)
+      .map((m) => m.id);
+    return ids.length > 0 ? { ...r, desarrollo: ids } : r;
   }
 }
