@@ -24,11 +24,14 @@ export interface GestorStudio {
 export type ModuloStudio = ModuloResumen & { nombre?: string };
 
 /**
- * Quién puede trabajar en un módulo desde el Studio: quien tiene algún rol en ese módulo, o
- * admin_plataforma. Un creador no propone cambios en módulos ajenos (igual los revisa Sistemas).
+ * Quién puede trabajar en un módulo desde el Studio: quien tiene algún rol en ese módulo, quien es
+ * su responsable técnico según el registry (ADR 0030) o admin_plataforma. Un creador no propone
+ * cambios en módulos ajenos (igual los revisa Sistemas).
  */
 export function puedeEditar(roles: RolesUsuario, modulo: string): boolean {
-  return roles.plataforma.includes('admin_plataforma') || (roles.modulos[modulo]?.length ?? 0) > 0;
+  return (
+    roles.plataforma.includes('admin_plataforma') || (roles.modulos[modulo]?.length ?? 0) > 0 || (roles.desarrollo?.includes(modulo) ?? false)
+  );
 }
 
 export interface OpcionesStudio {

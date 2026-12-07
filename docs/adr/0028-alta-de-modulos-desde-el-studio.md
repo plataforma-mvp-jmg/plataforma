@@ -31,6 +31,5 @@ Un usuario de negocio no podía arrancar un desarrollo sin pedírselo a alguien.
 
 ## Pendiente
 
-- Asignar el rol de la persona en el módulo nuevo sigue siendo manual (`roles.local.yaml`); en Fase 1.5
-  sale del directorio corporativo.
+- ~~Asignar el rol de la persona en el módulo nuevo~~: resuelto en ADR 0030 (acceso de desarrollo desde el registry).
 - Detección automática de módulos parecidos (hoy la hace quien revisa).

@@ -65,8 +65,9 @@ export function AltaModulo({ api, onCerrar }: { api: Api; onCerrar: () => void }
             <Anchor href={listo.url} target="_blank" rel="noreferrer">
               #{listo.numero}
             </Anchor>
-            . Sistemas revisa el riesgo y los datos; cuando lo apruebe, la plataforma crea el repositorio del módulo desde la plantilla.
-            Después Sistemas te asigna el rol en el módulo y aparece en esta pantalla para trabajarlo con la IA.
+            . Sistemas revisa el riesgo y los datos; cuando lo apruebe, la plataforma crea el repositorio del módulo desde la plantilla
+            y el módulo aparece solo en esta pantalla para que lo trabajes con la IA (quedás como responsable técnico). Los permisos
+            para usarlo una vez publicado (ver o cargar datos) se asignan aparte.
           </Text>
           <Group justify="flex-end">
             <Button onClick={onCerrar}>Listo</Button>
