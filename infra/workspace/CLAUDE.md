@@ -22,7 +22,8 @@ habla puede no ser programadora.
 
 ## Cómo terminar un cambio
 
-1. Corré `pnpm verify` y corregí lo que falle antes de seguir.
+1. Corré `pnpm check` (salida compacta: una línea por paso y solo el error si algo falla) y corregí lo
+   que falle antes de seguir. Si el módulo todavía no tiene `pnpm check`, usá `pnpm verify`.
 2. Hacé commit con un mensaje claro (`feat: …`, `fix: …`, `docs: …`) y `git push` de la rama.
 3. **El PR no lo abrís vos ni se abre desde la web de GitHub.** Decile a la persona:
    "Listo: el cambio está en la rama. Para pedir la revisión, usá el botón **Abrir PR** del Studio

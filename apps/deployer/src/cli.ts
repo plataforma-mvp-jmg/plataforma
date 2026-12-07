@@ -31,6 +31,8 @@ const c = z
     DB_CLAVE_MAESTRA: z.string().regex(/^[0-9a-f]{32,}$/i, 'mínimo 32 caracteres hexadecimales').optional(),
     // ADR 0027: vigilancia de /ready. 0 la desactiva. Las alertas son issues en AVISOS_REPO.
     VIGILANCIA_SEG: z.coerce.number().int().min(0).default(300),
+    // Fallas seguidas antes de alertar: 3 (más de 10 minutos), para no avisar por cortes cortos de internet.
+    VIGILANCIA_UMBRAL: z.coerce.number().int().min(1).max(20).default(3),
     AVISOS_REPO: z.string().regex(/^[A-Za-z0-9._-]+$/).default('plataforma'),
   })
   .refine((v) => !v.DB_ADMIN_URL === !v.DB_CLAVE_MAESTRA, 'DB_ADMIN_URL y DB_CLAVE_MAESTRA van juntas')
@@ -68,6 +70,7 @@ const tokenAvisos = crearProveedorTokenApp({
 const vigilante = crearVigilante({
   entorno: c.ENTORNO,
   sonda: crearSonda(),
+  umbral: c.VIGILANCIA_UMBRAL,
   avisador: crearAvisadorGitHub({ gh: crearClienteGitHub({ token: tokenAvisos }), org: c.ORG, repo: c.AVISOS_REPO }),
   guardar: guardarEstadoEn(join(dirname(c.MAPA_PATH), `salud.${c.ENTORNO}.json`)),
   log,

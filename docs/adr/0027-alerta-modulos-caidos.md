@@ -14,8 +14,9 @@ producción. Nadie se enteró hasta revisar a mano. Los contenedores corren en l
 
 - **El deployer vigila** (`apps/deployer/src/vigilancia.ts`): cada `VIGILANCIA_SEG` (300 s por
   defecto; `0` la desactiva) consulta `/ready` de cada módulo del mapa de despliegues de su entorno.
-- **Alerta tras 2 fallas seguidas** (5 a 10 minutos caído), para no alertar por un reinicio o un
-  despliegue de segundos.
+- **Alerta tras 3 fallas seguidas** (`VIGILANCIA_UMBRAL`; más de 10 minutos caído), para no alertar por
+  un reinicio, un despliegue o un corte corto de internet de la PC. Era 2 hasta el 2026-12-07: en el primer
+  día hubo tres alertas de 5 minutos, todas por cortes de internet (tareas usa la base de Supabase).
 - **Canal: un issue en el repo `plataforma`** (`AVISOS_REPO`) titulado `[alerta] <módulo> no responde
   en <entorno>`. GitHub avisa por mail a quien mira el repo. Si ya hay uno abierto con ese título (por
   ejemplo, tras reiniciar el deployer), se reutiliza. Al volver a responder, se comenta y se cierra.

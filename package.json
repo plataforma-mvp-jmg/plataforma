@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "test": "pnpm -r test",
     "verify": "pnpm lint && pnpm build && pnpm typecheck && pnpm test",
+    "check": "node scripts/verificar.mjs",
     "dev": "pnpm --filter \"./packages/*\" --filter @plataforma/shell build && pnpm --parallel --filter \"./apps/*\" dev"
   },
   "devDependencies": {
