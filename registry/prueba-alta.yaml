@@ -1,0 +1,26 @@
+# Alta pedida desde el Studio (ADR 0028). Validado por registry.schema en la CI. Cambios solo por PR.
+id: prueba-alta
+nombre: Prueba alta
+objetivo: Verificar el circuito de alta desde el Studio.
+area: Sistemas
+empresas:
+  - acopio
+duenos:
+  product_owner: jmgarciarivoiro-po
+  responsable_tecnico: jmgarciarivoiro-tita
+repo: modulo-prueba-alta
+plantilla: plantilla-modulo@0.7.3
+estado: propuesto
+riesgo: bajo
+criticidad: baja
+sox:
+  en_alcance: false
+  justificacion: Prueba sin datos reales
+datos:
+  clasificacion: interna
+  datos_personales: false
+agente:
+  habilitado: false
+menu:
+  seccion: Sistemas
+  orden: 100
