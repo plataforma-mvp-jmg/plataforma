@@ -35,6 +35,12 @@ export const esquemaModulo = z
     agente: z.object({ habilitado: z.boolean() }).strict(),
     estimacion_referencia_horas: z.number().int().positive().optional(),
     menu: z.object({ seccion: sinEmailNiUrl.max(40), orden: z.number().int().min(0).max(999) }).strict(),
+    // ADR 0032: pares de roles del módulo que una misma persona no puede tener a la vez (segregación de
+    // funciones, p. ej. quien carga un pago y quien lo aprueba). Lo aplica la plataforma al emitir el token.
+    roles_incompatibles: z
+      .array(z.tuple([z.string().regex(/^[a-z][a-z0-9_-]{1,40}$/), z.string().regex(/^[a-z][a-z0-9_-]{1,40}$/)]))
+      .max(20)
+      .optional(),
   })
   .strict()
   .superRefine((m, ctx) => {
@@ -51,6 +57,13 @@ export const esquemaModulo = z
     if (m.datos.datos_personales && m.riesgo === 'bajo') {
       ctx.addIssue({ code: 'custom', path: ['riesgo'], message: 'con datos personales el riesgo no puede ser bajo' });
     }
+    const pares = new Set<string>();
+    (m.roles_incompatibles ?? []).forEach(([a, b], i) => {
+      if (a === b) ctx.addIssue({ code: 'custom', path: ['roles_incompatibles', i], message: 'un rol no puede ser incompatible consigo mismo' });
+      const clave = [a, b].sort().join('|');
+      if (pares.has(clave)) ctx.addIssue({ code: 'custom', path: ['roles_incompatibles', i], message: 'par repetido' });
+      pares.add(clave);
+    });
   });
 
 export type ModuloRegistry = z.infer<typeof esquemaModulo>;

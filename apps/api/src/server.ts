@@ -72,7 +72,7 @@ const remoto =
 const registryVivo = () => (remoto ? remoto.actual() : registryLocal());
 
 // ADR 0030: quien es responsable técnico de un módulo en el registry lo trabaja en el Studio sin tocar roles.
-const roles = (log: FastifyBaseLogger) => new ProveedorRolesConRegistry(new ProveedorRolesYaml(resolve(config.ROLES_YAML_PATH), log), registryVivo);
+const roles = (log: FastifyBaseLogger) => new ProveedorRolesConRegistry(new ProveedorRolesYaml(resolve(config.ROLES_YAML_PATH), log), registryVivo, log);
 const gestor =
   config.WORKSPACE_APP_KEY_PATH && config.WORKSPACE_APP_CLIENT_ID && config.WORKSPACE_ENTRADA_SECRETO
     ? new GestorWorkspaces({
@@ -108,7 +108,7 @@ const altas =
       })()
     : undefined;
 
-const app = construirApp({ config, emisor, roles, modulos, shell, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}), ...(altas ? { altas } : {}) });
+const app = construirApp({ config, emisor, roles, modulos, shell, permisos: { registry: registryVivo }, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}), ...(altas ? { altas } : {}) });
 logApp = app.log;
 if (remoto) {
   try {
