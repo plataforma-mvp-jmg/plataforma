@@ -47,6 +47,11 @@ describe('cargarRegistry', () => {
     expect(cargarRegistry(dir)[0]?.datos.base).toBe('postgres');
   });
 
+  it('ADR 0032: acepta pares de roles incompatibles', () => {
+    writeFileSync(join(dir, 'mod-a.yaml'), `${base}roles_incompatibles: [[comercial, tesoreria]]\n`);
+    expect(cargarRegistry(dir)[0]?.roles_incompatibles).toEqual([['comercial', 'tesoreria']]);
+  });
+
   it('carga un módulo válido', () => {
     writeFileSync(join(dir, 'mod-a.yaml'), base);
     expect(cargarRegistry(dir)[0]).toMatchObject({ id: 'mod-a', riesgo: 'bajo' });
@@ -66,6 +71,10 @@ describe('cargarRegistry', () => {
       'mod-a.yaml',
       base.replace('riesgo: bajo', 'riesgo: alto').replace('rt-a', 'po-a'),
     ],
+    ['ADR 0032: rol incompatible consigo mismo', 'mod-a.yaml', `${base}roles_incompatibles: [[comercial, comercial]]\n`],
+    ['ADR 0032: par repetido (en cualquier orden)', 'mod-a.yaml', `${base}roles_incompatibles: [[comercial, tesoreria], [tesoreria, comercial]]\n`],
+    ['ADR 0032: par con tres roles', 'mod-a.yaml', `${base}roles_incompatibles: [[comercial, tesoreria, auditor]]\n`],
+    ['ADR 0032: rol con formato inválido', 'mod-a.yaml', `${base}roles_incompatibles: [[Comercial, tesoreria]]\n`],
   ])('rechaza: %s', (_c, archivo, contenido) => {
     writeFileSync(join(dir, archivo), contenido);
     expect(() => cargarRegistry(dir)).toThrow(/Registry inválido/);

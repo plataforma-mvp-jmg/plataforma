@@ -27,6 +27,58 @@ export const SIN_ROLES: RolesUsuario = Object.freeze({ plataforma: [], modulos: 
 
 export interface ProveedorRoles {
   obtenerRoles(usuario: UsuarioSesion): Promise<RolesUsuario>;
+  /**
+   * ADR 0032: todas las asignaciones, para la vista de permisos (solo lectura). Opcional: un proveedor
+   * que no puede enumerar usuarios (p. ej. un IdP sin API de directorio) simplemente no lo implementa.
+   */
+  listar?(): Promise<AsignacionUsuario[]>;
+}
+
+export interface AsignacionUsuario {
+  email: string;
+  roles: RolesUsuario;
+}
+
+/** Lo que la segregación necesita saber de cada módulo del registry (ADR 0032). */
+export interface ModuloConIncompatibles {
+  id: string;
+  roles_incompatibles?: readonly (readonly [string, string])[] | undefined;
+}
+
+export interface ConflictoSegregacion {
+  modulo: string;
+  par: [string, string];
+}
+
+/** Pares incompatibles que tiene asignados una persona, por módulo. */
+export function conflictosDeSegregacion(
+  modulos: Record<string, string[]>,
+  registry: readonly ModuloConIncompatibles[],
+): ConflictoSegregacion[] {
+  const conflictos: ConflictoSegregacion[] = [];
+  for (const m of registry) {
+    const suyos = modulos[m.id];
+    if (!suyos?.length) continue;
+    for (const [a, b] of m.roles_incompatibles ?? []) {
+      if (suyos.includes(a) && suyos.includes(b)) conflictos.push({ modulo: m.id, par: [a, b] });
+    }
+  }
+  return conflictos;
+}
+
+/**
+ * ADR 0032: falla cerrado. Si alguien tiene dos roles incompatibles en un módulo, pierde TODOS sus roles en
+ * ese módulo hasta que se corrija la asignación (quedarse con uno sería elegir por la persona).
+ */
+export function aplicarSegregacion(
+  r: RolesUsuario,
+  registry: readonly ModuloConIncompatibles[],
+): { roles: RolesUsuario; conflictos: ConflictoSegregacion[] } {
+  const conflictos = conflictosDeSegregacion(r.modulos, registry);
+  if (conflictos.length === 0) return { roles: r, conflictos };
+  const bloqueados = new Set(conflictos.map((c) => c.modulo));
+  const modulos = Object.fromEntries(Object.entries(r.modulos).filter(([id]) => !bloqueados.has(id)));
+  return { roles: { ...r, modulos }, conflictos };
 }
 
 /** Roles que van en un token según su audiencia: `plataforma` o `modulo:<id>`. */
@@ -128,6 +180,11 @@ export class ProveedorRolesYaml implements ProveedorRoles {
     return this.roles.get(usuario.email.toLowerCase()) ?? SIN_ROLES;
   }
 
+  async listar(): Promise<AsignacionUsuario[]> {
+    this.recargarSiCambio();
+    return [...this.roles.entries()].map(([email, roles]) => ({ email, roles }));
+  }
+
   private recargarSiCambio(): void {
     const mtime = this.mtimeActual();
     if (mtime === null || mtime === this.mtimeMs) return;
@@ -150,8 +207,7 @@ export class ProveedorRolesYaml implements ProveedorRoles {
 }
 
 /** Lo que el acceso de desarrollo necesita saber de cada módulo del registry. */
-export interface ModuloConResponsable {
-  id: string;
+export interface ModuloConResponsable extends ModuloConIncompatibles {
   estado: string;
   duenos?: { responsable_tecnico?: string };
 }
@@ -162,20 +218,32 @@ export interface ModuloConResponsable {
  * donde figura como responsable técnico. El registry solo cambia por PR aprobado por Sistemas, así
  * que el alta aprobada ya es la autorización: no hace falta tocar el archivo de roles. Los roles
  * sobre los datos del módulo (lector, operador...) siguen asignándose aparte (segregación de funciones).
+ *
+ * ADR 0032: también aplica los pares de roles incompatibles que declara cada módulo en el registry.
  */
 export class ProveedorRolesConRegistry implements ProveedorRoles {
   constructor(
     private readonly base: ProveedorRoles,
     private readonly registry: () => readonly ModuloConResponsable[],
+    private readonly log?: Pick<FastifyBaseLogger, 'warn'>,
   ) {}
 
   async obtenerRoles(usuario: UsuarioSesion): Promise<RolesUsuario> {
-    const r = await this.base.obtenerRoles(usuario);
+    const { roles: r, conflictos } = aplicarSegregacion(await this.base.obtenerRoles(usuario), this.registry());
+    if (conflictos.length > 0) {
+      // Sin email en el log: alcanza con el módulo y el par para que Sistemas corrija la asignación.
+      this.log?.warn({ conflictos }, 'roles incompatibles asignados: se quitan los roles de esos módulos');
+    }
     if (!r.github || !r.plataforma.includes('creador')) return r;
     const github = r.github.toLowerCase();
     const ids = this.registry()
       .filter((m) => m.estado !== 'retirado' && m.duenos?.responsable_tecnico?.toLowerCase() === github)
       .map((m) => m.id);
     return ids.length > 0 ? { ...r, desarrollo: ids } : r;
+  }
+
+  /** Asignaciones tal como están en la fuente, sin aplicar la segregación: la vista de permisos muestra los conflictos. */
+  async listar(): Promise<AsignacionUsuario[]> {
+    return this.base.listar ? this.base.listar() : [];
   }
 }
