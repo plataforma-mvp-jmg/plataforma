@@ -4,7 +4,7 @@
 # de la GitHub App sin permiso sobre workflows (I5-2).
 FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS node
 
-FROM codercom/code-server:4.146.0@sha256:fc708b18f6c613b5a9d00f1d1801e58376d3df9c5b5de77f5c02d67b711f99c9
+FROM codercom/code-server:4.150.0-39@sha256:d0d6683b15c3b3e0eaa7897aea42db029d220f2f1dea32f803451c9c0a852780
 
 ARG CLAUDE_CODE_VERSION=2.1.332
 ARG GH_VERSION=2.106.0
