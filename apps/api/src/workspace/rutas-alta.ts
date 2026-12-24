@@ -8,7 +8,7 @@ import { ErrorGitHub, type ClienteGitHub } from '@plataforma/github';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { stringify } from 'yaml';
 import { z } from 'zod';
-import type { ProveedorRoles } from '../auth/roles.js';
+import { autorDe, type ProveedorRoles } from '../auth/roles.js';
 import { enviarProblema } from '../http/problema.js';
 
 export interface OpcionesAlta {
@@ -126,7 +126,8 @@ export function registrarAlta(app: FastifyInstance, o: OpcionesAlta): void {
     if (!req.usuario) return enviarProblema(req, reply, 401, 'No autenticado');
     const roles = await o.roles.obtenerRoles(req.usuario);
     if (!roles.plataforma.includes('creador')) return enviarProblema(req, reply, 403, 'Hace falta el rol creador');
-    if (!roles.github) return enviarProblema(req, reply, 403, 'Tu usuario no tiene una cuenta de GitHub asociada');
+    const solicitante = autorDe(roles);
+    if (!solicitante) return enviarProblema(req, reply, 403, 'Tu usuario no tiene un identificador asociado en la plataforma');
 
     const p = pedidoAlta.safeParse(req.body);
     if (!p.success) return enviarProblema(req, reply, 400, p.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
@@ -136,7 +137,7 @@ export function registrarAlta(app: FastifyInstance, o: OpcionesAlta): void {
     const plantilla = plantillaVigente(registry);
     if (!plantilla) return enviarProblema(req, reply, 503, 'No hay una plantilla homologada en el registry');
 
-    const modulo = moduloDesdePedido(p.data, roles.github, plantilla);
+    const modulo = moduloDesdePedido(p.data, solicitante, plantilla);
     const valido = esquemaModulo.safeParse(modulo);
     if (!valido.success) return enviarProblema(req, reply, 422, valido.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
 
@@ -160,7 +161,7 @@ export function registrarAlta(app: FastifyInstance, o: OpcionesAlta): void {
         title: `feat(registry): alta de ${modulo.id}`,
         head: rama,
         base: 'main',
-        body: cuerpoAlta(modulo, roles.github),
+        body: cuerpoAlta(modulo, solicitante),
       });
       if (!pr.html_url.startsWith(`https://github.com/${o.org}/${repo}/pull/`)) return enviarProblema(req, reply, 502, 'Respuesta inesperada de GitHub');
       req.log.info({ sub: req.usuario.sub, modulo: modulo.id, pr: pr.number }, 'alta de módulo pedida');

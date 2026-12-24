@@ -1,6 +1,6 @@
 // I5-3b (ADR 0024): el Studio en la API. Abre/detiene el workspace de la persona y le pasa el editor
 // (code-server) a través de la plataforma: HTTP con reply-from y WebSockets con un manejador propio.
-// Toda request exige sesión, rol creador, cuenta de GitHub asociada y que el workspace sea SUYO
+// Toda request exige sesión, rol creador, identificador en la plataforma (ADR 0034) y que el workspace sea SUYO
 // (el hash del nombre es el de su `sub`). Hacia la entrada de ADR 0022 va con el secreto compartido.
 import { connect } from 'node:net';
 import type { IncomingMessage } from 'node:http';
@@ -10,7 +10,7 @@ import { repoParaWorkspace, type ModuloResumen } from '@plataforma/contracts';
 import { ErrorWorkspace, hashPersona, ramaWorkspace, type EstadoWorkspace, type PedidoWorkspace } from '@plataforma/workspaces';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { COOKIE_SESION } from '../auth/rutas.js';
-import type { ProveedorRoles, RolesUsuario } from '../auth/roles.js';
+import { autorDe, type ProveedorRoles, type RolesUsuario } from '../auth/roles.js';
 import type { AlmacenSesiones, UsuarioSesion } from '../auth/sesiones.js';
 import { enviarProblema } from '../http/problema.js';
 
@@ -55,15 +55,16 @@ export const urlEditor = (nombre: string) => `${PREFIJO}${nombre}/?folder=/home/
 export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): Promise<void> {
   const entrada = new URL(o.entradaUrl);
 
-  /** Sesión + creador + GitHub asociado. Devuelve el motivo del rechazo o los datos de la persona. */
+  /** Sesión + creador + identificador. Devuelve el motivo del rechazo o los datos de la persona. */
   async function persona(
     usuario: UsuarioSesion | null,
-  ): Promise<{ status: 401 | 403; motivo: string } | { github: string; usuario: UsuarioSesion; roles: RolesUsuario }> {
+  ): Promise<{ status: 401 | 403; motivo: string } | { autor: string; usuario: UsuarioSesion; roles: RolesUsuario }> {
     if (!usuario) return { status: 401, motivo: 'No autenticado' };
     const r = await o.roles.obtenerRoles(usuario);
     if (!r.plataforma.includes('creador')) return { status: 403, motivo: 'Hace falta el rol creador' };
-    if (!r.github) return { status: 403, motivo: 'Tu usuario no tiene una cuenta de GitHub asociada' };
-    return { github: r.github, usuario, roles: r };
+    const autor = autorDe(r);
+    if (!autor) return { status: 403, motivo: 'Tu usuario no tiene un identificador asociado en la plataforma' };
+    return { autor, usuario, roles: r };
   }
 
   /** Persona habilitada + módulo válido + rol en ese módulo. */
@@ -101,7 +102,7 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
     const registry = o.registry();
     const editables = registry.filter((m) => repoParaWorkspace(registry, m.id).ok && puedeEditar(p.roles, m.id));
     return conGestor(req, reply, async () => ({
-      rama: ramaWorkspace(p.github),
+      rama: ramaWorkspace(p.autor),
       modulos: await Promise.all(
         editables.map(async (m) => {
           const ws = await o.gestor.estado(p.usuario.sub, m.id);
@@ -133,7 +134,7 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
     const p = await personaEnModulo(req, reply);
     if (esRespuesta(p)) return p;
     return conGestor(req, reply, async () => {
-      const ws = await o.gestor.asegurar({ sub: p.usuario.sub, github: p.github, modulo: req.params.modulo });
+      const ws = await o.gestor.asegurar({ sub: p.usuario.sub, autor: p.autor, modulo: req.params.modulo });
       req.log.info({ sub: p.usuario.sub, workspace: ws.nombre }, 'workspace abierto');
       return { ...ws, url: urlEditor(ws.nombre) };
     });

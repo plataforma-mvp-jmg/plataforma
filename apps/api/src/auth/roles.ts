@@ -14,8 +14,13 @@ export interface RolesUsuario {
   /** id de módulo → roles declarados en su manifiesto. */
   modulos: Record<string, string[]>;
   empresas: string[];
-  /** Usuario de GitHub asociado (I5-3a): con esa cuenta abre PRs desde la plataforma. */
+  /** Usuario de GitHub asociado: solo lo necesita quien entra a GitHub (Sistemas, PO). */
   github?: string;
+  /**
+   * ADR 0034: identificador interno de la persona en la plataforma (sin cuenta de GitHub). Es el autor de
+   * sus commits y el que figura en el registry como responsable técnico. Sin alias, vale su cuenta de GitHub.
+   */
+  alias?: string;
   /**
    * ADR 0030: módulos donde la persona es responsable técnico según el registry (aprobado por Sistemas).
    * Da acceso de desarrollo en el Studio (workspace y PR), NO roles sobre los datos del módulo.
@@ -24,6 +29,11 @@ export interface RolesUsuario {
 }
 
 export const SIN_ROLES: RolesUsuario = Object.freeze({ plataforma: [], modulos: {}, empresas: [] });
+
+/** ADR 0034: cómo figura la persona como autora (alias interno o, si no tiene, su cuenta de GitHub). */
+export function autorDe(r: Pick<RolesUsuario, 'alias' | 'github'>): string | undefined {
+  return (r.alias ?? r.github)?.toLowerCase();
+}
 
 export interface ProveedorRoles {
   obtenerRoles(usuario: UsuarioSesion): Promise<RolesUsuario>;
@@ -106,6 +116,11 @@ export const esquemaArchivoRoles = z
               .string()
               .regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, 'usuario de GitHub inválido')
               .optional(),
+            // ADR 0034: sin datos personales (repos públicos del MVP): un código interno, no el email.
+            alias: z
+              .string()
+              .regex(/^[a-z][a-z0-9-]{1,38}$/, 'alias inválido: minúsculas, números y guiones; empieza con letra')
+              .optional(),
           })
           .strict(),
       )
@@ -114,14 +129,17 @@ export const esquemaArchivoRoles = z
   .strict()
   .superRefine((a, ctx) => {
     const vistos = new Set<string>();
-    const githubs = new Set<string>();
+    const autores = new Set<string>();
     a.usuarios.forEach((u, i) => {
       if (vistos.has(u.email)) ctx.addIssue({ code: 'custom', path: ['usuarios', i, 'email'], message: 'email repetido' });
       vistos.add(u.email);
-      // Una cuenta de GitHub por persona: si dos emails compartieran cuenta, la autoría sería ambigua.
-      const gh = u.github?.toLowerCase();
-      if (gh && githubs.has(gh)) ctx.addIssue({ code: 'custom', path: ['usuarios', i, 'github'], message: 'usuario de GitHub repetido' });
-      if (gh) githubs.add(gh);
+      // Un autor por persona: si dos emails compartieran cuenta o alias, la autoría sería ambigua.
+      for (const [campo, valor] of [['github', u.github], ['alias', u.alias]] as const) {
+        const v = valor?.toLowerCase();
+        if (v && autores.has(v)) ctx.addIssue({ code: 'custom', path: ['usuarios', i, campo], message: `${campo} repetido o igual al de otra persona` });
+      }
+      const propios = new Set([u.github?.toLowerCase(), u.alias?.toLowerCase()].filter((v): v is string => Boolean(v)));
+      for (const v of propios) autores.add(v);
     });
   });
 
@@ -143,7 +161,13 @@ export function parsearRoles(texto: string): Map<string, RolesUsuario> {
   return new Map(
     r.data.usuarios.map((u) => [
       u.email,
-      { plataforma: dedup(u.plataforma), modulos: u.modulos, empresas: dedup(u.empresas), ...(u.github ? { github: u.github } : {}) },
+      {
+        plataforma: dedup(u.plataforma),
+        modulos: u.modulos,
+        empresas: dedup(u.empresas),
+        ...(u.github ? { github: u.github } : {}),
+        ...(u.alias ? { alias: u.alias } : {}),
+      },
     ]),
   );
 }
@@ -234,10 +258,10 @@ export class ProveedorRolesConRegistry implements ProveedorRoles {
       // Sin email en el log: alcanza con el módulo y el par para que Sistemas corrija la asignación.
       this.log?.warn({ conflictos }, 'roles incompatibles asignados: se quitan los roles de esos módulos');
     }
-    if (!r.github || !r.plataforma.includes('creador')) return r;
-    const github = r.github.toLowerCase();
+    const autor = autorDe(r);
+    if (!autor || !r.plataforma.includes('creador')) return r;
     const ids = this.registry()
-      .filter((m) => m.estado !== 'retirado' && m.duenos?.responsable_tecnico?.toLowerCase() === github)
+      .filter((m) => m.estado !== 'retirado' && m.duenos?.responsable_tecnico?.toLowerCase() === autor)
       .map((m) => m.id);
     return ids.length > 0 ? { ...r, desarrollo: ids } : r;
   }

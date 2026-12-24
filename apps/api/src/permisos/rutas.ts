@@ -2,7 +2,7 @@
 // pares incompatibles. No asigna nada: la fuente sigue siendo el proveedor de roles (hoy el YAML local,
 // en la versión corporativa los grupos plat-* de Google Workspace).
 import type { FastifyInstance } from 'fastify';
-import { conflictosDeSegregacion, type ProveedorRoles, type RolesUsuario } from '../auth/roles.js';
+import { autorDe, conflictosDeSegregacion, type ProveedorRoles, type RolesUsuario } from '../auth/roles.js';
 import { enviarProblema } from '../http/problema.js';
 import type { ModuloRegistry } from '../registry/registry.js';
 
@@ -88,9 +88,9 @@ export function registrarPermisos(app: FastifyInstance, o: OpcionesPermisos): vo
     if (!req.usuario) return enviarProblema(req, reply, 401, 'No autenticado');
     const r = await o.roles.obtenerRoles(req.usuario);
     const todos = r.plataforma.includes('admin_plataforma') || r.plataforma.includes('auditor');
-    const github = r.github?.toLowerCase();
+    const autor = autorDe(r);
     const registry = o.registry();
-    const esPo = (m: ModuloRegistry) => github !== undefined && m.duenos.product_owner.toLowerCase() === github;
+    const esPo = (m: ModuloRegistry) => autor !== undefined && m.duenos.product_owner.toLowerCase() === autor;
     if (!todos && !registry.some((m) => m.estado !== 'retirado' && esPo(m))) {
       return enviarProblema(req, reply, 403, 'La vista de permisos es para admin_plataforma, auditor o el PO del módulo');
     }

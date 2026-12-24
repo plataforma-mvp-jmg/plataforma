@@ -55,6 +55,13 @@ describe('acceso de desarrollo desde el registry (ADR 0030)', () => {
     expect(puedeEditar(r, 'compras')).toBe(false);
   });
 
+  it('ADR 0034: una Champion sin cuenta de GitHub accede por su alias interno', async () => {
+    const champion: RolesUsuario = { plataforma: ['creador'], modulos: {}, empresas: [], alias: 'ana-dev' };
+    const r = await con(champion).obtenerRoles(USUARIO);
+    expect(r.desarrollo).toEqual(['solicitudes']);
+    expect(puedeEditar(r, 'solicitudes')).toBe(true);
+  });
+
   it('admin_plataforma (Sistemas) puede trabajar cualquier módulo', () => {
     expect(puedeEditar({ plataforma: ['admin_plataforma'], modulos: {}, empresas: [] }, 'compras')).toBe(true);
   });

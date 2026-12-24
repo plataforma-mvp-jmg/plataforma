@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parsearRoles, ProveedorRolesYaml, rolesParaAudiencia, SIN_ROLES } from '../src/auth/roles.js';
+import { autorDe, parsearRoles, ProveedorRolesYaml, rolesParaAudiencia, SIN_ROLES } from '../src/auth/roles.js';
 import type { UsuarioSesion } from '../src/auth/sesiones.js';
 
 const valido = `
@@ -123,6 +123,23 @@ usuarios:
 
   it('rechaza usuarios de GitHub inválidos o repetidos (sin distinguir mayúsculas)', () => {
     expect(() => parsearRoles(conGithub('-mal', 'beto'))).toThrow('usuario de GitHub inválido');
-    expect(() => parsearRoles(conGithub('Ana-Dev', 'ana-dev'))).toThrow('usuario de GitHub repetido');
+    expect(() => parsearRoles(conGithub('Ana-Dev', 'ana-dev'))).toThrow('github repetido');
+  });
+
+  it('ADR 0034: alias interno válido, único entre alias y cuentas de GitHub', () => {
+    const yaml = (a: string, b: string) =>
+      `version: 1\nusuarios:\n  - email: ana@ejemplo.test\n    alias: ${a}\n  - email: beto@ejemplo.test\n    github: ${b}\n`;
+    expect(parsearRoles(yaml('ana-perez', 'beto')).get('ana@ejemplo.test')?.alias).toBe('ana-perez');
+    expect(() => parsearRoles(yaml('Ana', 'beto'))).toThrow('alias inválido');
+    // El alias de una persona no puede ser la cuenta de GitHub de otra: la autoría sería ambigua.
+    expect(() => parsearRoles(yaml('beto', 'Beto'))).toThrow('github repetido');
+    // La misma persona puede tener alias igual a su cuenta.
+    expect(() => parsearRoles('version: 1\nusuarios:\n  - email: a@b.test\n    alias: ana\n    github: Ana\n')).not.toThrow();
+  });
+
+  it('ADR 0034: autorDe usa el alias y, si no hay, la cuenta de GitHub, en minúsculas', () => {
+    expect(autorDe({ alias: 'ana-perez', github: 'Ana-Dev' })).toBe('ana-perez');
+    expect(autorDe({ github: 'Ana-Dev' })).toBe('ana-dev');
+    expect(autorDe({})).toBeUndefined();
   });
 });

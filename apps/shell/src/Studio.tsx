@@ -154,6 +154,7 @@ function FormularioPr({ api, modulo, rama, onCerrar }: { api: Api; modulo: Modul
   const [alcanceIa, setAlcanceIa] = useState<'todo' | 'parcial'>('todo');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [listo, setListo] = useState<{ url: string; numero: number } | null>(null);
 
   const enviar = async () => {
     const invalido = validarPr(titulo, descripcion);
@@ -161,22 +162,42 @@ function FormularioPr({ api, modulo, rama, onCerrar }: { api: Api; modulo: Modul
     setEnviando(true);
     setError(null);
     try {
-      const { url } = await api.pedirPr({ modulo: modulo.id, rama, titulo: titulo.trim(), descripcion, alcanceIa });
-      // GitHub pide autorizar la primera vez; después vuelve a la plataforma, que abre el PR y redirige a él.
-      window.location.assign(url);
+      // ADR 0034: la plataforma abre el PR con su GitHub App; no hace falta cuenta de GitHub.
+      setListo(await api.pedirPr({ modulo: modulo.id, rama, titulo: titulo.trim(), descripcion, alcanceIa }));
     } catch (err) {
       if (err instanceof NoAutenticadoError) window.location.assign(URL_LOGIN);
       else setError(mensaje(err));
+    } finally {
       setEnviando(false);
     }
   };
+
+  if (listo) {
+    return (
+      <Modal opened onClose={onCerrar} title="Pedido de revisión enviado" size="lg">
+        <Stack>
+          <Text>
+            Se abrió el pedido{' '}
+            <Anchor href={listo.url} target="_blank" rel="noreferrer">
+              #{listo.numero}
+            </Anchor>{' '}
+            con tus cambios. Sistemas lo revisa y, si lo aprueba, pasa a staging. Figurás como autor con tu identificador de la
+            plataforma.
+          </Text>
+          <Group justify="flex-end">
+            <Button onClick={onCerrar}>Listo</Button>
+          </Group>
+        </Stack>
+      </Modal>
+    );
+  }
 
   return (
     <Modal opened onClose={onCerrar} title={`Pedir revisión — ${modulo.nombre}`} size="lg">
       <Stack>
         <Text size="sm" c="dimmed">
-          Se abre un Pull Request a tu nombre con los cambios de la rama <Text span ff="monospace">{rama}</Text>. Antes de esto, el
-          agente tiene que haber hecho <Text span ff="monospace">git push</Text>. Sistemas lo revisa y lo aprueba; nadie aprueba su propio cambio.
+          La plataforma abre un pedido de revisión (Pull Request) con los cambios de tu rama <Text span ff="monospace">{rama}</Text>,
+          y deja registrado que lo pediste vos. Antes, pedile a la IA que guarde y suba los cambios. Sistemas lo revisa y lo aprueba.
         </Text>
         <TextInput label="Título" placeholder="Ej.: Filtro por fecha en el listado" value={titulo} onChange={(e) => setTitulo(e.currentTarget.value)} maxLength={120} required />
         <Textarea label="Qué cambia y por qué" placeholder="Contá el pedido o el problema que resuelve." value={descripcion} onChange={(e) => setDescripcion(e.currentTarget.value)} maxLength={1500} autosize minRows={3} />
@@ -186,15 +207,9 @@ function FormularioPr({ api, modulo, rama, onCerrar }: { api: Api; modulo: Modul
           <Text size="xs" c="dimmed" mt={4}>Se declara en el PR (control GOB-06).</Text>
         </div>
         {error && <Alert color="red">{error}</Alert>}
-        <Text size="xs" c="dimmed">
-          GitHub te va a pedir autorizar la aplicación de la plataforma la primera vez.{' '}
-          <Anchor size="xs" href="https://docs.github.com/es/apps/using-github-apps/authorizing-github-apps" target="_blank" rel="noreferrer">
-            Qué significa
-          </Anchor>
-        </Text>
         <Group justify="flex-end">
           <Button variant="default" onClick={onCerrar}>Cancelar</Button>
-          <Button loading={enviando} onClick={() => void enviar()}>Abrir PR</Button>
+          <Button loading={enviando} onClick={() => void enviar()}>Pedir revisión</Button>
         </Group>
       </Stack>
     </Modal>
