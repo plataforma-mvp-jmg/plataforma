@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { idDesdeNombre, riesgoMinimo, validarAlta } from '../src/alta-logica.js';
+import { idDesdeNombre, parsearIncompatibles, riesgoMinimo, validarAlta } from '../src/alta-logica.js';
 import type { PedidoAlta } from '../src/api.js';
 
 const BASE: PedidoAlta = {
@@ -16,6 +16,7 @@ const BASE: PedidoAlta = {
   sox: false,
   justificacionSox: 'Sin información financiera.',
   seccion: 'Administración',
+  rolesIncompatibles: [],
 };
 
 describe('alta de módulos', () => {
@@ -46,5 +47,39 @@ describe('alta de módulos', () => {
     expect(validarAlta({ ...BASE, area: '' }, null)).toMatch(/área/);
     expect(validarAlta({ ...BASE, seccion: '' }, null)).toMatch(/sección/);
     expect(validarAlta({ ...BASE, justificacionSox: '' }, null)).toMatch(/SOX/);
+  });
+});
+
+describe('parsearIncompatibles (ADR 0032)', () => {
+  it('vacío o solo espacios: sin pares', () => {
+    expect(parsearIncompatibles('')).toEqual({ pares: [] });
+    expect(parsearIncompatibles('  \n\n ')).toEqual({ pares: [] });
+  });
+
+  it('un par por línea, con +, coma o barra, y pasa a minúsculas', () => {
+    expect(parsearIncompatibles('Comercial + tesoreria\ncompras, aprobador\r\ncarga/control')).toEqual({
+      pares: [
+        ['comercial', 'tesoreria'],
+        ['compras', 'aprobador'],
+        ['carga', 'control'],
+      ],
+    });
+  });
+
+  it.each([
+    ['comercial', /Línea 1: escribí dos roles/],
+    ['a + b + c', /Línea 1: escribí dos roles/],
+    ['\ncomercial + tesorería', /Línea 2: los roles van en minúsculas/],
+    ['jefe de area + tesoreria', /minúsculas, sin espacios/],
+    ['tesoreria + tesoreria', /consigo mismo/],
+    ['comercial + tesoreria\ntesoreria + comercial', /Línea 2: ese par ya está/],
+  ])('rechaza "%s"', (texto, error) => {
+    const r = parsearIncompatibles(texto);
+    expect('error' in r ? r.error : '').toMatch(error);
+  });
+
+  it('hasta 20 pares', () => {
+    const texto = Array.from({ length: 21 }, (_, i) => `rol${i}a + rol${i}b`).join('\n');
+    expect(parsearIncompatibles(texto)).toEqual({ error: 'Hasta 20 pares de roles incompatibles.' });
   });
 });

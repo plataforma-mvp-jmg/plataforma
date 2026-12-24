@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PermisosModulo, VistaPermisos } from './api.js';
-import { filtrarPermisos, resumenPermisos, textoPar, veTodosLosPermisos } from './permisos-logica.js';
+import type { PermisosModulo, VistaPermisos } from '../src/api.js';
+import { filtrarPermisos, resumenPermisos, textoPar, veTodosLosPermisos } from '../src/permisos-logica.js';
 
 const pagos: PermisosModulo = {
   id: 'pagos',

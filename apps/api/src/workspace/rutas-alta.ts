@@ -25,6 +25,7 @@ export interface OpcionesAlta {
 /** Empresas del grupo (MVP). */
 export const EMPRESAS = ['corretaje', 'acopio', 'insumos'] as const;
 const loginGitHub = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/, 'usuario de GitHub inválido');
+const rolModulo = z.string().regex(/^[a-z][a-z0-9_-]{1,40}$/, 'rol inválido: minúsculas, números, - y _');
 const texto = (max: number) =>
   z
     .string()
@@ -48,6 +49,8 @@ export const pedidoAlta = z
     sox: z.boolean(),
     justificacionSox: texto(200),
     seccion: texto(40),
+    // ADR 0032: pares de roles que una misma persona no puede tener (p. ej. quien carga y quien aprueba).
+    rolesIncompatibles: z.array(z.tuple([rolModulo, rolModulo])).max(20).default([]),
   })
   .strict();
 export type PedidoAlta = z.infer<typeof pedidoAlta>;
@@ -81,6 +84,7 @@ export function moduloDesdePedido(p: PedidoAlta, solicitante: string, plantilla:
     datos: { clasificacion: p.clasificacion, datos_personales: p.datosPersonales },
     agente: { habilitado: false },
     menu: { seccion: p.seccion, orden: 100 },
+    ...(p.rolesIncompatibles.length > 0 ? { roles_incompatibles: p.rolesIncompatibles.map(([a, b]): [string, string] => [a, b]) } : {}),
   };
 }
 
@@ -104,6 +108,9 @@ export function cuerpoAlta(m: ModuloRegistry, solicitante: string): string {
     `- Riesgo: ${m.riesgo} · criticidad: ${m.criticidad} · SOX: ${m.sox.en_alcance ? 'sí' : 'no'}`,
     `- Datos: ${m.datos.clasificacion}${m.datos.datos_personales ? ', con datos personales' : ''}`,
     `- Product Owner: ${m.duenos.product_owner} · responsable técnico: ${m.duenos.responsable_tecnico}`,
+    ...(m.roles_incompatibles?.length
+      ? [`- Roles incompatibles (ADR 0032): ${m.roles_incompatibles.map(([a, b]) => `${a} + ${b}`).join(', ')}`]
+      : []),
     '',
     'Al mergear, el aprovisionador crea `' + m.repo + '` desde `' + m.plantilla + '`.',
     'Revisar: que el riesgo y la clasificación de datos sean correctos y que no exista ya un módulo que resuelva lo mismo.',
