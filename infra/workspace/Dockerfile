@@ -35,6 +35,16 @@ RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" corepack@0
 # Settings administrados (los lee Claude Code en /etc/claude-code/) y hooks: de root y de solo lectura.
 COPY managed-settings.json /etc/claude-code/managed-settings.json
 COPY hooks/ /opt/plataforma/hooks/
+# ADR 0031: con el ID de la organización de Claude Enterprise, solo se puede entrar con cuentas de esa
+# organización (forceLoginOrgUUID). Lo pasa infra/workspace/construir.ps1 desde infra/local/.env; sin él
+# (CI) la imagen no lo fija. No es un secreto, pero tampoco va en el repo público (P7).
+ARG CLAUDE_ORG_UUID=""
+RUN if [ -n "${CLAUDE_ORG_UUID}" ]; then \
+      echo "${CLAUDE_ORG_UUID}" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' \
+      || { echo "CLAUDE_ORG_UUID invalido" >&2; exit 1; }; \
+      jq --arg u "${CLAUDE_ORG_UUID}" '. + {forceLoginOrgUUID: $u}' /etc/claude-code/managed-settings.json > /tmp/ms.json \
+      && mv /tmp/ms.json /etc/claude-code/managed-settings.json; \
+    fi
 RUN chown -R root:root /etc/claude-code /opt/plataforma \
  && chmod 0755 /etc/claude-code /opt/plataforma /opt/plataforma/hooks \
  && chmod 0444 /etc/claude-code/managed-settings.json \
