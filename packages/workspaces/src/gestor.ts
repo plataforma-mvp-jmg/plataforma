@@ -32,8 +32,8 @@ export interface OpcionesGestor {
 export interface PedidoWorkspace {
   /** `sub` de la sesión (identidad estable de la persona). */
   sub: string;
-  /** Usuario de GitHub asociado en roles (autor de los commits). */
-  github: string;
+  /** ADR 0034: identificador interno de la persona (alias o cuenta de GitHub). Autor de los commits. */
+  autor: string;
   modulo: string;
 }
 
@@ -45,7 +45,7 @@ export interface EstadoWorkspace {
 }
 
 const ETIQUETA = 'plataforma.workspace';
-const GITHUB = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+const AUTOR = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 
 /** Hash corto y estable del `sub`: el nombre del contenedor no expone la identidad. */
 export const hashPersona = (sub: string) => createHash('sha256').update(sub).digest('hex').slice(0, 10);
@@ -53,7 +53,7 @@ export const hashPersona = (sub: string) => createHash('sha256').update(sub).dig
 /** `ws-<modulo>-<hash>`: el formato que acepta la entrada (ADR 0022). */
 export const nombreWorkspace = (sub: string, modulo: string) => `ws-${modulo}-${hashPersona(sub)}`;
 
-export const ramaWorkspace = (github: string) => `ws/${github.toLowerCase()}`;
+export const ramaWorkspace = (autor: string) => `ws/${autor.toLowerCase()}`;
 
 export class GestorWorkspaces {
   private readonly red: string;
@@ -66,7 +66,7 @@ export class GestorWorkspaces {
 
   /** Crea o arranca el workspace, le deja un token vigente y devuelve su estado. Idempotente. */
   async asegurar(p: PedidoWorkspace): Promise<EstadoWorkspace> {
-    if (!GITHUB.test(p.github)) throw new ErrorWorkspace('usuario de GitHub inválido', 422);
+    if (!AUTOR.test(p.autor)) throw new ErrorWorkspace('identificador de autor inválido', 422);
     const destino = repoParaWorkspace(this.o.registry(), p.modulo);
     if (!destino.ok) throw new ErrorWorkspace(destino.motivo, 422);
     const nombre = nombreWorkspace(p.sub, p.modulo);
@@ -83,7 +83,7 @@ export class GestorWorkspaces {
     }
 
     await this.escribirToken(nombre, destino.repo);
-    if (nuevo) await this.prepararRepo(nombre, p.github, destino.repo);
+    if (nuevo) await this.prepararRepo(nombre, p.autor, destino.repo);
     return { nombre, modulo: p.modulo, repo: destino.repo, corriendo: true };
   }
 
@@ -176,13 +176,14 @@ export class GestorWorkspaces {
   }
 
   /** Primera vez: clona el repo, autor de commits = la persona, rama ws/<usuario>. */
-  private async prepararRepo(nombre: string, github: string, repo: string): Promise<void> {
+  private async prepararRepo(nombre: string, autor: string, repo: string): Promise<void> {
     const git = (args: string[], msg: string) => this.docker(['exec', '-u', 'coder', '-w', '/home/coder/proyecto', nombre, 'git', ...args], msg);
     const vacio = await this.o.docker.ejecutar(['exec', '-u', 'coder', nombre, 'test', '-d', '/home/coder/proyecto/.git']);
     if (vacio.codigo !== 0) await git(['clone', '--quiet', `https://github.com/${this.o.org}/${repo}.git`, '.'], 'no se pudo clonar el repo del módulo');
-    await git(['config', 'user.name', github], 'no se pudo configurar git');
-    await git(['config', 'user.email', `${github}@users.noreply.github.com`], 'no se pudo configurar git');
-    const rama = ramaWorkspace(github);
+    // ADR 0034: el autor es el identificador interno; el dominio .invalid (RFC 2606) no es un email real.
+    await git(['config', 'user.name', autor], 'no se pudo configurar git');
+    await git(['config', 'user.email', `${autor.toLowerCase()}@plataforma.invalid`], 'no se pudo configurar git');
+    const rama = ramaWorkspace(autor);
     const existe = await this.o.docker.ejecutar(['exec', '-u', 'coder', '-w', '/home/coder/proyecto', nombre, 'git', 'rev-parse', '--verify', '--quiet', rama]);
     if (existe.codigo !== 0) await git(['switch', '--quiet', '-c', rama], 'no se pudo crear la rama de trabajo');
   }

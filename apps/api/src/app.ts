@@ -18,7 +18,7 @@ import type { ModuloRegistry } from './registry/registry.js';
 import { registrarShell } from './shell/rutas.js';
 import { registrarRutasSistema, type ChequeoListo } from './sistema/rutas.js';
 import { registrarAlta, registrarAltaDeshabilitada, type OpcionesAlta } from './workspace/rutas-alta.js';
-import { registrarPrDeshabilitado, registrarRutasPr } from './workspace/rutas-pr.js';
+import { registrarPrDeshabilitado, registrarRutasPr, type OpcionesPr } from './workspace/rutas-pr.js';
 import { registrarStudio, registrarStudioDeshabilitado, type OpcionesStudio } from './workspace/rutas-studio.js';
 
 const HEADER_CORRELACION = 'x-correlation-id';
@@ -43,9 +43,11 @@ export interface OpcionesApp {
   altas?: Pick<OpcionesAlta, 'gh' | 'registry'>;
   /** Vista de permisos de solo lectura (ADR 0032): registry vigente. */
   permisos?: Pick<OpcionesPermisos, 'registry'>;
+  /** Apertura de PRs por la App del workspace (ADR 0034): cliente de GitHub acotado al repo del módulo. */
+  prs?: Pick<OpcionesPr, 'gh'>;
 }
 
-export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio, altas, permisos }: OpcionesApp): FastifyInstance {
+export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio, altas, permisos, prs }: OpcionesApp): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.NODE_ENV === 'test' ? 'silent' : config.LOG_LEVEL,
@@ -105,20 +107,9 @@ export function construirApp({ config, chequeos = [], auth, emisor, roles: roles
         dominioRequerido: config.OIDC_DOMINIO_REQUERIDO,
       }),
     );
-    // I5-3a: abrir PRs a nombre de la persona. Necesita la sesión (cookie firmada) y los roles.
-    const { WORKSPACE_APP_CLIENT_ID: clientId, WORKSPACE_APP_CLIENT_SECRET: clientSecret } = config;
-    if (clientId && clientSecret && roles && shell) {
-      app.after(() =>
-        registrarRutasPr(app, {
-          registry: shell.registry,
-          roles,
-          clientId,
-          clientSecret,
-          org: config.GITHUB_ORG,
-          urlPublica: config.PLATFORM_URL_PUBLICA,
-          cookiesSeguras: cookiesSeguras(config),
-        }),
-      );
+    // ADR 0034: el PR lo abre la App del workspace; la persona no necesita cuenta de GitHub.
+    if (prs && roles && shell) {
+      app.after(() => registrarRutasPr(app, { registry: shell.registry, roles, org: config.GITHUB_ORG, gh: prs.gh }));
     } else {
       registrarPrDeshabilitado(app);
     }

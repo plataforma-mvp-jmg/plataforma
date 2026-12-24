@@ -51,7 +51,7 @@ const emitirToken = async (repo: string) => {
 const crear = (docker: Docker, extra: Partial<ConstructorParameters<typeof GestorWorkspaces>[0]> = {}) =>
   new GestorWorkspaces({ docker, registry: () => registry, emitirToken, org: 'org-x', imagen: 'plat-workspace:local', ...extra });
 
-const PEDIDO = { sub: 'google-123', github: 'Ana-Dev', modulo: 'notas-piloto' };
+const PEDIDO = { sub: 'google-123', autor: 'Ana-Dev', modulo: 'notas-piloto' };
 
 describe('gestor de workspaces (ADR 0023)', () => {
   it('nombre estable, sin exponer el sub y con el formato que acepta la entrada', () => {
@@ -78,7 +78,7 @@ describe('gestor de workspaces (ADR 0023)', () => {
 
     const git = f.llamadas.filter((l) => l.args.includes('git')).map((l) => l.args.slice(l.args.indexOf('git') + 1).join(' '));
     expect(git).toContain('clone --quiet https://github.com/org-x/modulo-notas-piloto.git .');
-    expect(git).toContain('config user.email Ana-Dev@users.noreply.github.com');
+    expect(git).toContain('config user.email ana-dev@plataforma.invalid');
     expect(git).toContain('switch --quiet -c ws/ana-dev');
   });
 
@@ -101,7 +101,7 @@ describe('gestor de workspaces (ADR 0023)', () => {
     const g = crear(f.docker);
     await expect(g.asegurar({ ...PEDIDO, modulo: 'viejo' })).rejects.toMatchObject({ status: 422 });
     await expect(g.asegurar({ ...PEDIDO, modulo: 'no-existe' })).rejects.toBeInstanceOf(ErrorWorkspace);
-    await expect(g.asegurar({ ...PEDIDO, github: '-x; rm' })).rejects.toMatchObject({ status: 422 });
+    await expect(g.asegurar({ ...PEDIDO, autor: '-x; rm' })).rejects.toMatchObject({ status: 422 });
     expect(f.llamadas).toHaveLength(0);
   });
 

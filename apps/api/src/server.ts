@@ -108,7 +108,33 @@ const altas =
       })()
     : undefined;
 
-const app = construirApp({ config, emisor, roles, modulos, shell, permisos: { registry: registryVivo }, ...(auth ? { auth } : {}), ...(studio ? { studio } : {}), ...(altas ? { altas } : {}) });
+// ADR 0034: el PR de un workspace lo abre la App, con un token acotado al repo del módulo: puede leer el
+// código y abrir PRs, pero no escribir en ramas (la rama la empujó el agente con su propio token, ADR 0020).
+const prs =
+  config.WORKSPACE_APP_KEY_PATH && config.WORKSPACE_APP_CLIENT_ID
+    ? (() => {
+        const emitir = crearEmisorTokensRepo({
+          clientId: config.WORKSPACE_APP_CLIENT_ID,
+          clavePrivada: readFileSync(config.WORKSPACE_APP_KEY_PATH, 'utf8'),
+          org: config.GITHUB_ORG,
+          permisos: { contents: 'read', pull_requests: 'write' },
+        });
+        return { gh: (repo: string) => crearClienteGitHub({ token: async () => (await emitir(repo)).token }) };
+      })()
+    : undefined;
+
+const app = construirApp({
+  config,
+  emisor,
+  roles,
+  modulos,
+  shell,
+  permisos: { registry: registryVivo },
+  ...(auth ? { auth } : {}),
+  ...(studio ? { studio } : {}),
+  ...(altas ? { altas } : {}),
+  ...(prs ? { prs } : {}),
+});
 logApp = app.log;
 if (remoto) {
   try {

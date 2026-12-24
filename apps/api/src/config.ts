@@ -41,11 +41,10 @@ const esquema = z
     GATEWAY_MAPA_PATH: opcional(z.string().min(1)),
     GATEWAY_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
 
-    // Studio (I5-3a, ADR 0021): GitHub App del workspace, flujo de usuario para abrir PRs a nombre de
-    // la persona. Sin estas dos variables, /workspaces/pr responde 503.
+    // Studio: GitHub App del workspace. ADR 0034: la App abre los PRs (con la clave de abajo); sin
+    // WORKSPACE_APP_CLIENT_ID y WORKSPACE_APP_KEY_PATH, /workspaces/pr responde 503.
     GITHUB_ORG: z.string().regex(/^[A-Za-z0-9-]{1,39}$/).default('plataforma-mvp-jmg'),
     WORKSPACE_APP_CLIENT_ID: opcional(z.string().min(1)),
-    WORKSPACE_APP_CLIENT_SECRET: opcional(z.string().min(1)),
     // I5-3b (ADR 0023/0024): gestor de workspaces y editor vía la plataforma. Sin la clave de la App o
     // sin el secreto de la entrada (lo genera infra/workspace/red/levantar-red.ps1), /workspaces/* da 503.
     WORKSPACE_APP_KEY_PATH: opcional(z.string().min(1)),

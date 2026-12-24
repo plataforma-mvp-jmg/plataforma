@@ -79,7 +79,7 @@ describe('Studio (ADR 0024)', () => {
     const { app, gestor, sesion } = await montar();
     const r = await app.inject({ method: 'POST', url: '/workspaces/notas-piloto/abrir', cookies: { [COOKIE_SESION]: await sesion('ana') } });
     expect(r.statusCode).toBe(200);
-    expect(gestor.pedidos[0]).toEqual({ sub: 'ana', github: 'Ana-Dev', modulo: 'notas-piloto' });
+    expect(gestor.pedidos[0]).toEqual({ sub: 'ana', autor: 'ana-dev', modulo: 'notas-piloto' });
     expect(r.json()).toMatchObject({ url: `/studio/w/${nombreWorkspace('ana', 'notas-piloto')}/?folder=/home/coder/proyecto` });
   });
 

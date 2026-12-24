@@ -1,6 +1,6 @@
 # ADR 0021 — El PR de un workspace lo abre la persona, no el bot
 
-- Estado: aceptado (opción A, elegida por el responsable el 2026-11-29)
+- Estado: reemplazado por ADR 0034 (2026-12-24). Antes: aceptado (opción A, elegida por el responsable el 2026-11-29)
 - Fecha: 2026-11-29
 - Relacionados: ADR 0020 (token del workspace), GOB-06, R-7
 

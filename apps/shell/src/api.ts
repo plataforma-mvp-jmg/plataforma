@@ -118,8 +118,8 @@ export function crearApi(f: Fetch = (i, init) => fetch(i, init)) {
     workspaces: () => getJson<{ rama: string; modulos: ModuloStudio[] }>(f, '/workspaces'),
     abrirWorkspace: (modulo: string) => postJson<{ url: string }>(f, `/workspaces/${encodeURIComponent(modulo)}/abrir`),
     detenerWorkspace: (modulo: string) => postJson<undefined>(f, `/workspaces/${encodeURIComponent(modulo)}/detener`),
-    /** Devuelve la URL de autorización de GitHub; al volver, la plataforma abre el PR a nombre de la persona. */
-    pedirPr: (p: PedidoPr) => postJson<{ url: string }>(f, '/workspaces/pr', p),
+    /** ADR 0034: la plataforma abre el PR con su GitHub App y devuelve su dirección y número. */
+    pedirPr: (p: PedidoPr) => postJson<{ url: string; numero: number }>(f, '/workspaces/pr', p),
     /** Abre el PR de alta en el registry; Sistemas lo revisa (ADR 0028). */
     pedirAlta: (p: PedidoAlta) => postJson<{ url: string; numero: number }>(f, '/studio/altas', p),
     /** Quién tiene qué rol en cada módulo, con los conflictos de segregación (ADR 0032). Solo lectura. */
