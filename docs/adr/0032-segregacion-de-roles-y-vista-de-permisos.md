@@ -39,7 +39,8 @@ jerarquía). Lo que faltaba:
 ## Consecuencias
 
 - Un módulo de pagos, compras o similar declara su par en el alta y la plataforma lo hace cumplir sin código en
-  el módulo.
+  el módulo. El formulario "Nuevo módulo" tiene el campo "Roles incompatibles" (un par por línea); los pares van
+  a la ficha y al cuerpo del PR de alta, así Sistemas los revisa junto con el riesgo.
 - Si alguien queda con un par incompatible, pierde el acceso a ese módulo hasta que Sistemas o el PO corrijan
   la asignación. Es intencional: la vista de permisos lo muestra en rojo.
 - `ProveedorRoles.listar()` es opcional. El proveedor de Google Workspace de la Fase 1.5 lo implementa con la

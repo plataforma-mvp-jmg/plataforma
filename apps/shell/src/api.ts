@@ -51,6 +51,8 @@ export interface PedidoAlta {
   sox: boolean;
   justificacionSox: string;
   seccion: string;
+  /** Pares de roles que una misma persona no puede tener (ADR 0032). */
+  rolesIncompatibles: [string, string][];
 }
 
 /** Vista de permisos de solo lectura (ADR 0032). */
