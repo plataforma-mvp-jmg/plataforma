@@ -24,15 +24,15 @@ export interface GestorStudio {
 export type ModuloStudio = ModuloResumen & { nombre?: string };
 
 /**
- * Quién puede trabajar en un módulo desde el Studio: quien tiene algún rol en ese módulo, quien es
- * su responsable técnico según el registry (ADR 0030) o admin_plataforma. Un creador no propone
- * cambios en módulos ajenos (igual los revisa Sistemas).
+ * Quién puede trabajar el código de un módulo desde el Studio (ADR 0033): admin_plataforma (Sistemas)
+ * y su responsable técnico según el registry (ADR 0030). Un rol de uso (lector, operador, ...) da acceso
+ * a la app publicada, no al código ni al workspace.
  */
 export function puedeEditar(roles: RolesUsuario, modulo: string): boolean {
-  return (
-    roles.plataforma.includes('admin_plataforma') || (roles.modulos[modulo]?.length ?? 0) > 0 || (roles.desarrollo?.includes(modulo) ?? false)
-  );
+  return roles.plataforma.includes('admin_plataforma') || (roles.desarrollo?.includes(modulo) ?? false);
 }
+
+export const MOTIVO_SIN_ACCESO = 'El código del módulo es solo para Sistemas y su responsable técnico';
 
 export interface OpcionesStudio {
   gestor: GestorStudio;
@@ -71,7 +71,7 @@ export async function registrarStudio(app: FastifyInstance, o: OpcionesStudio): 
     const p = await persona(req.usuario);
     if ('status' in p) return enviarProblema(req, reply, p.status, p.motivo);
     if (!MODULO.test(req.params.modulo)) return enviarProblema(req, reply, 400, 'Módulo inválido');
-    if (!puedeEditar(p.roles, req.params.modulo)) return enviarProblema(req, reply, 403, 'No tenés un rol en ese módulo');
+    if (!puedeEditar(p.roles, req.params.modulo)) return enviarProblema(req, reply, 403, MOTIVO_SIN_ACCESO);
     return p;
   }
   const esRespuesta = (x: unknown): x is FastifyReply => typeof x === 'object' && x !== null && 'sent' in x;
