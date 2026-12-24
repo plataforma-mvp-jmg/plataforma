@@ -13,6 +13,7 @@ import { registrarGateway } from './gateway/rutas.js';
 import { ModulosDesplegados } from './gateway/despliegues.js';
 import type { MapaModulos } from './gateway/modulos.js';
 import { enviarProblema } from './http/problema.js';
+import { registrarPermisos, type OpcionesPermisos } from './permisos/rutas.js';
 import type { ModuloRegistry } from './registry/registry.js';
 import { registrarShell } from './shell/rutas.js';
 import { registrarRutasSistema, type ChequeoListo } from './sistema/rutas.js';
@@ -40,9 +41,11 @@ export interface OpcionesApp {
   studio?: Pick<OpcionesStudio, 'gestor' | 'registry' | 'entradaUrl' | 'entradaSecreto'>;
   /** Alta de módulos desde el Studio (ADR 0028): cliente de GitHub acotado al repo del registry. */
   altas?: Pick<OpcionesAlta, 'gh' | 'registry'>;
+  /** Vista de permisos de solo lectura (ADR 0032): registry vigente. */
+  permisos?: Pick<OpcionesPermisos, 'registry'>;
 }
 
-export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio, altas }: OpcionesApp): FastifyInstance {
+export function construirApp({ config, chequeos = [], auth, emisor, roles: rolesOFabrica, modulos, shell, studio, altas, permisos }: OpcionesApp): FastifyInstance {
   const app = Fastify({
     logger: {
       level: config.NODE_ENV === 'test' ? 'silent' : config.LOG_LEVEL,
@@ -139,6 +142,9 @@ export function construirApp({ config, chequeos = [], auth, emisor, roles: roles
   }
 
   if (emisor) app.after(() => registrarRutasJwt(app, { emisor, diagnostico: config.ENTORNO === 'local', ...(roles ? { roles } : {}) }));
+
+  // ADR 0032: vista de permisos (solo lectura). Necesita sesión, que la resuelve el hook de auth.
+  if (roles && permisos) app.after(() => registrarPermisos(app, { roles, registry: permisos.registry }));
 
   if (shell) {
     app.register(async (scope) =>

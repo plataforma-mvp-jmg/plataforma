@@ -22,10 +22,13 @@ import { crearApi, NoAutenticadoError, URL_LOGIN, type Modulo, type Usuario } fr
 import { agruparPorSeccion, iniciales, moduloSeleccionado, urlConTema } from './menu.js';
 import { Inicio } from './Inicio.js';
 import { PRESENTACION_ESTADO } from './inicio-logica.js';
+import { Permisos } from './Permisos.js';
+import { veTodosLosPermisos } from './permisos-logica.js';
 import { Studio } from './Studio.js';
 import { esCreador } from './studio-logica.js';
 
 const enStudio = () => new URLSearchParams(window.location.search).get('vista') === 'studio';
+const enPermisos = () => new URLSearchParams(window.location.search).get('vista') === 'permisos';
 
 const api = crearApi();
 
@@ -38,6 +41,7 @@ export function App() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'cargando' });
   const [actual, setActual] = useState<Modulo | null>(null);
   const [studio, setStudio] = useState(enStudio);
+  const [permisos, setPermisos] = useState(enPermisos);
   const [abierto, { toggle, close }] = useDisclosure();
   // Los módulos (plantilla 0.8.0) siguen el modo que eligió la persona: se lo pasa ?tema= al abrirlos.
   const esquema = useComputedColorScheme('light', { getInitialValueInEffect: false });
@@ -59,6 +63,7 @@ export function App() {
     const alVolver = () => {
       if (estado.tipo === 'listo') setActual(moduloSeleccionado(window.location.search, estado.modulos));
       setStudio(enStudio());
+      setPermisos(enPermisos());
     };
     window.addEventListener('popstate', alVolver);
     return () => window.removeEventListener('popstate', alVolver);
@@ -68,6 +73,7 @@ export function App() {
     (m: Modulo | null) => {
       setActual(m);
       setStudio(false);
+      setPermisos(false);
       window.history.pushState(null, '', m ? `/?m=${encodeURIComponent(m.id)}` : '/');
       close();
     },
@@ -77,7 +83,16 @@ export function App() {
   const abrirStudio = useCallback(() => {
     setActual(null);
     setStudio(true);
+    setPermisos(false);
     window.history.pushState(null, '', '/?vista=studio');
+    close();
+  }, [close]);
+
+  const abrirPermisos = useCallback(() => {
+    setActual(null);
+    setStudio(false);
+    setPermisos(true);
+    window.history.pushState(null, '', '/?vista=permisos');
     close();
   }, [close]);
 
@@ -135,6 +150,11 @@ export function App() {
                 / Studio
               </Text>
             )}
+            {permisos && (
+              <Text c="pizarra.6" visibleFrom="xs">
+                / Permisos
+              </Text>
+            )}
           </Group>
           <Group gap="sm" wrap="nowrap">
           <BuscadorModulos modulos={modulos} onElegir={abrir} />
@@ -157,9 +177,12 @@ export function App() {
       <AppShell.Navbar p="sm">
         <ScrollArea>
           <Stack gap={2} mb="sm">
-            <NavLink label="Inicio" active={!actual && !studio} onClick={() => abrir(null)} fw={500} style={{ borderRadius: 12 }} />
+            <NavLink label="Inicio" active={!actual && !studio && !permisos} onClick={() => abrir(null)} fw={500} style={{ borderRadius: 12 }} />
             {esCreador(usuario) && (
               <NavLink label="Studio" description="Trabajá en tus módulos con IA" active={studio} onClick={abrirStudio} fw={500} style={{ borderRadius: 12 }} />
+            )}
+            {veTodosLosPermisos(usuario) && (
+              <NavLink label="Permisos" description="Quién tiene qué rol" active={permisos} onClick={abrirPermisos} fw={500} style={{ borderRadius: 12 }} />
             )}
           </Stack>
           {agruparPorSeccion(modulos).map((s) => (
@@ -197,7 +220,11 @@ export function App() {
       </AppShell.Navbar>
 
       <AppShell.Main style={{ height: '100vh' }}>
-        {studio && esCreador(usuario) ? (
+        {permisos ? (
+          <ScrollArea h="calc(100vh - 64px)">
+            <Permisos api={api} />
+          </ScrollArea>
+        ) : studio && esCreador(usuario) ? (
           <ScrollArea h="calc(100vh - 64px)">
             <Studio api={api} />
           </ScrollArea>

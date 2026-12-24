@@ -53,6 +53,24 @@ export interface PedidoAlta {
   seccion: string;
 }
 
+/** Vista de permisos de solo lectura (ADR 0032). */
+export interface PermisosModulo {
+  id: string;
+  nombre: string;
+  area: string;
+  riesgo: 'bajo' | 'medio' | 'alto';
+  sox: boolean;
+  productOwner: string;
+  rolesIncompatibles: [string, string][];
+  asignaciones: { email: string; roles: string[]; conflictos: [string, string][] }[];
+}
+
+export interface VistaPermisos {
+  alcance: 'todos' | 'propios';
+  modulos: PermisosModulo[];
+  huerfanas: { email: string; modulo: string; roles: string[] }[];
+}
+
 export class NoAutenticadoError extends Error {
   override readonly name = 'NoAutenticadoError';
 }
@@ -102,6 +120,8 @@ export function crearApi(f: Fetch = (i, init) => fetch(i, init)) {
     pedirPr: (p: PedidoPr) => postJson<{ url: string }>(f, '/workspaces/pr', p),
     /** Abre el PR de alta en el registry; Sistemas lo revisa (ADR 0028). */
     pedirAlta: (p: PedidoAlta) => postJson<{ url: string; numero: number }>(f, '/studio/altas', p),
+    /** Quién tiene qué rol en cada módulo, con los conflictos de segregación (ADR 0032). Solo lectura. */
+    permisos: () => getJson<VistaPermisos>(f, '/api/v1/permisos'),
   };
 }
 
