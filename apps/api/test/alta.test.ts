@@ -4,7 +4,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import type { ProveedorRoles, RolesUsuario } from '../src/auth/roles.js';
-import { cuerpoAlta, moduloDesdePedido, plantillaVigente, registrarAlta, yamlModulo, type PedidoAlta } from '../src/workspace/rutas-alta.js';
+import { cuerpoAlta, moduloDesdePedido, pedidoAlta, plantillaVigente, registrarAlta, yamlModulo, type PedidoAlta } from '../src/workspace/rutas-alta.js';
 
 const CREADORA: RolesUsuario = { plataforma: ['creador'], modulos: {}, empresas: [], github: 'ana-dev' };
 
@@ -41,6 +41,7 @@ const PEDIDO: PedidoAlta = {
   sox: false,
   justificacionSox: 'No toca información financiera.',
   seccion: 'Administración',
+  rolesIncompatibles: [],
 };
 
 function ghFalso(o: { existeArchivo?: boolean; existeRama?: boolean; fallaPut?: boolean } = {}) {
@@ -158,5 +159,22 @@ describe('piezas del alta', () => {
     expect(m.empresas).toEqual(['acopio']);
     expect(esquemaModulo.safeParse(parse(yamlModulo(m))).success).toBe(true);
     expect(cuerpoAlta(m, 'ana-dev')).toContain('`modulo-solicitudes-internas`');
+    // Sin pares, la ficha no lleva el campo.
+    expect(m.roles_incompatibles).toBeUndefined();
+  });
+
+  it('ADR 0032: los roles incompatibles del pedido van a la ficha y al cuerpo del PR', () => {
+    const m = moduloDesdePedido({ ...PEDIDO, rolesIncompatibles: [['comercial', 'tesoreria']] }, 'ana-dev', 'plantilla-modulo@1.0.0');
+    expect(m.roles_incompatibles).toEqual([['comercial', 'tesoreria']]);
+    expect(esquemaModulo.safeParse(parse(yamlModulo(m))).success).toBe(true);
+    expect(cuerpoAlta(m, 'ana-dev')).toContain('Roles incompatibles (ADR 0032): comercial + tesoreria');
+  });
+
+  it('ADR 0032: el pedido sin el campo sigue siendo válido y rechaza roles mal escritos', () => {
+    const sinCampo: Record<string, unknown> = { ...PEDIDO };
+    delete sinCampo['rolesIncompatibles'];
+    expect(pedidoAlta.parse(sinCampo).rolesIncompatibles).toEqual([]);
+    expect(pedidoAlta.safeParse({ ...PEDIDO, rolesIncompatibles: [['Comercial', 'tesoreria']] }).success).toBe(false);
+    expect(pedidoAlta.safeParse({ ...PEDIDO, rolesIncompatibles: [['comercial']] }).success).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { Alert, Anchor, Button, Checkbox, Group, Modal, MultiSelect, Select, SimpleGrid, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { useState } from 'react';
-import { EMPRESAS, idDesdeNombre, riesgoMinimo, validarAlta } from './alta-logica.js';
+import { EMPRESAS, idDesdeNombre, parsearIncompatibles, riesgoMinimo, validarAlta } from './alta-logica.js';
 import { ErrorApi, NoAutenticadoError, URL_LOGIN, type crearApi, type PedidoAlta } from './api.js';
 
 type Api = ReturnType<typeof crearApi>;
@@ -19,12 +19,14 @@ const INICIAL: PedidoAlta = {
   sox: false,
   justificacionSox: '',
   seccion: '',
+  rolesIncompatibles: [],
 };
 
 /** Formulario de alta (ADR 0028): abre un PR en el registry que Sistemas revisa antes de crear el módulo. */
 export function AltaModulo({ api, onCerrar }: { api: Api; onCerrar: () => void }) {
   const [p, setP] = useState<PedidoAlta>(INICIAL);
   const [idTocado, setIdTocado] = useState(false);
+  const [incompatibles, setIncompatibles] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [listo, setListo] = useState<{ url: string; numero: number } | null>(null);
@@ -44,10 +46,12 @@ export function AltaModulo({ api, onCerrar }: { api: Api; onCerrar: () => void }
   const enviar = async () => {
     const invalido = validarAlta(p, null);
     if (invalido) return setError(invalido);
+    const pares = parsearIncompatibles(incompatibles);
+    if ('error' in pares) return setError(`Roles incompatibles. ${pares.error}`);
     setEnviando(true);
     setError(null);
     try {
-      setListo(await api.pedirAlta({ ...p, objetivo: p.objetivo.trim(), nombre: p.nombre.trim() }));
+      setListo(await api.pedirAlta({ ...p, objetivo: p.objetivo.trim(), nombre: p.nombre.trim(), rolesIncompatibles: pares.pares }));
     } catch (err) {
       if (err instanceof NoAutenticadoError) window.location.assign(URL_LOGIN);
       else setError(err instanceof ErrorApi || err instanceof Error ? err.message : 'Error inesperado');
@@ -171,6 +175,17 @@ export function AltaModulo({ api, onCerrar }: { api: Api; onCerrar: () => void }
           onChange={(e) => cambiar('justificacionSox', e.currentTarget.value)}
           maxLength={200}
           required
+        />
+        <Textarea
+          label="Roles incompatibles (opcional)"
+          description="Roles que una misma persona no puede tener a la vez, por ejemplo quien carga un pago y quien lo aprueba. Uno por línea."
+          placeholder="comercial + tesoreria"
+          value={incompatibles}
+          onChange={(e) => setIncompatibles(e.currentTarget.value)}
+          autosize
+          minRows={2}
+          maxLength={1000}
+          styles={{ input: { fontFamily: 'ui-monospace, Consolas, monospace' } }}
         />
 
         {error && <Alert color="red">{error}</Alert>}
