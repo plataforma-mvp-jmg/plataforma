@@ -49,10 +49,14 @@ describe('acceso de desarrollo desde el registry (ADR 0030)', () => {
     expect((await con(sinGithub).obtenerRoles(USUARIO)).desarrollo).toBeUndefined();
   });
 
-  it('conserva los roles del proveedor', async () => {
-    const r = await con({ ...CREADORA, modulos: { compras: ['lector'] } }).obtenerRoles(USUARIO);
-    expect(r.modulos).toEqual({ compras: ['lector'] });
-    expect(puedeEditar(r, 'compras')).toBe(true);
+  it('conserva los roles del proveedor, pero un rol de uso no da acceso al código (ADR 0033)', async () => {
+    const r = await con({ ...CREADORA, modulos: { compras: ['lector', 'operador'] } }).obtenerRoles(USUARIO);
+    expect(r.modulos).toEqual({ compras: ['lector', 'operador'] });
+    expect(puedeEditar(r, 'compras')).toBe(false);
+  });
+
+  it('admin_plataforma (Sistemas) puede trabajar cualquier módulo', () => {
+    expect(puedeEditar({ plataforma: ['admin_plataforma'], modulos: {}, empresas: [] }, 'compras')).toBe(true);
   });
 });
 

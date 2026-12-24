@@ -11,7 +11,7 @@ import { registrarStudio, type GestorStudio } from '../src/workspace/rutas-studi
 
 const SECRETO_COOKIE = 'c'.repeat(40);
 const SECRETO_ENTRADA = 'e'.repeat(40);
-const CREADORA: RolesUsuario = { plataforma: ['creador'], modulos: { 'notas-piloto': ['operador'], 'sin-ws': ['operador'] }, empresas: [], github: 'Ana-Dev' };
+const CREADORA: RolesUsuario = { plataforma: ['creador'], modulos: {}, empresas: [], github: 'Ana-Dev', desarrollo: ['notas-piloto', 'sin-ws'] };
 const REGISTRY = [
   { id: 'notas-piloto', nombre: 'Notas', repo: 'modulo-notas-piloto', estado: 'produccion', riesgo: 'medio' as const },
   { id: 'sin-ws', nombre: 'Sin workspace', repo: 'modulo-sin-ws', estado: 'en_desarrollo', riesgo: 'bajo' as const },
