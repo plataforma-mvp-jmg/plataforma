@@ -2,9 +2,9 @@
 # Todo fijado: imágenes por digest, Claude Code, corepack y gh por versión exacta (gh con verificación de hash).
 # Los controles de esta imagen son PREVENTIVOS; los que garantizan siguen siendo la CI, el ruleset y el token
 # de la GitHub App sin permiso sobre workflows (I5-2).
-FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS node
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS node
 
-FROM codercom/code-server:4.146.0@sha256:fc708b18f6c613b5a9d00f1d1801e58376d3df9c5b5de77f5c02d67b711f99c9
+FROM codercom/code-server:4.151.0@sha256:b38b1610d4571f3d63ef45ee6382ec5737fc333224f3e2e5a10e53bcead028ea
 
 ARG CLAUDE_CODE_VERSION=2.1.332
 ARG GH_VERSION=2.106.0
