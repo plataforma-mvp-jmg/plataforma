@@ -16,24 +16,24 @@
     "generar-clave-jwt": "tsx scripts/generar-clave-jwt.ts"
   },
   "dependencies": {
-    "@fastify/cookie": "11.1.5",
+    "@fastify/cookie": "11.1.6",
     "@fastify/reply-from": "12.9.2",
     "@fastify/static": "11.0.0",
     "@plataforma/auth": "workspace:*",
     "@plataforma/contracts": "workspace:*",
     "@plataforma/github": "workspace:*",
     "@plataforma/workspaces": "workspace:*",
-    "fastify": "5.12.8",
-    "jose": "6.2.19",
+    "fastify": "5.12.10",
+    "jose": "6.3.1",
     "openid-client": "6.9.1",
     "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@plataforma/config": "workspace:*",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",
-    "tsx": "4.23.15",
+    "tsx": "4.23.16",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
   }
